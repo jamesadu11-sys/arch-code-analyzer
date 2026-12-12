@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARCH CODE ANALYZER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#edf2f7;font-family:Arial,sans-serif}
+header{padding:24px 18px;background:#172438;border-bottom:1px solid #34445c}
+header h1{font-size:23px;margin:0;color:#8db9ff}
+header p{color:#aab8ca;font-size:13px}
+main{padding:18px;max-width:950px;margin:auto}
+.panel{background:#1b293d;border:1px solid #34445c;border-radius:12px;padding:17px;margin-bottom:16px}
+h2{font-size:18px;margin-top:0}
+h3{font-size:15px;color:#9fc5ff}
+label{display:block;margin:12px 0 6px;color:#c5d2e3;font-size:13px}
+input,select{width:100%;padding:12px;background:#101827;border:1px solid #52647d;border-radius:7px;color:white;font-size:16px}
+button{padding:12px 16px;border:0;border-radius:7px;background:#3478d4;color:white;font-size:15px;font-weight:bold;margin-top:12px;cursor:pointer}
+.result{background:#101827;border-radius:8px;padding:14px;margin-top:14px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{background:#223650;border-radius:9px;padding:15px;min-height:90px}
+.tile strong{display:block;color:#9fc5ff;margin-bottom:8px}
+small,.muted{color:#aab8ca;line-height:1.5}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+nav button{margin:0;background:#263952}
+nav button.active{background:#3478d4}
+.section{display:none}
+.section.active{display:block}
+footer{text-align:center;color:#899bb1;padding:25px;font-size:12px}
+@media(max-width:480px){.grid{grid-template-columns:1fr}header h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+<h1>ARCH CODE ANALYZER</h1>
+<p>Architectural Code Analysis & Construction Detail Platform</p>
+<small>Professional architectural design workspace | Phase 1</small>
+</header>
+<main>
+<div class="panel">
+<h2>Project Settings</h2>
+<label>Project name</label>
+<input id="project" placeholder="Enter project name">
+<label>Code jurisdiction</label>
+<select id="jurisdiction">
+<option value="NYC">New York City</option>
+<option value="NJ">New Jersey</option>
+</select>
+<label>Building construction type</label>
+<select id="construction">
+<option>Type II-B</option>
+<option>Type II-A</option>
+<option>Type III-B</option>
+<option>Type I-B</option>
+<option>Type V-B</option>
+</select>
+</div>
+
+<nav>
+<button class="active" onclick="show('dashboard',this)">Dashboard</button>
+<button onclick="show('occupancy',this)">Occupancy</button>
+<button onclick="show('egress',this)">Egress</button>
+<button onclick="show('details',this)">Details</button>
+</nav>
+
+<section id="dashboard" class="section active">
+<div class="panel">
+<h2>Welcome, Architect</h2>
+<p class="muted">Your central workspace for building code studies, calculations and construction details.</p>
+<div class="grid">
+<div class="tile"><strong>01 / Code Analysis</strong><small>NYC and NJ code research</small></div>
+<div class="tile"><strong>02 / Occupancy</strong><small>Occupant load calculations</small></div>
+<div class="tile"><strong>03 / Egress</strong><small>Preliminary exit analysis</small></div>
+<div class="tile"><strong>04 / Details</strong><small>2D and 3D assemblies</small></div>
+</div>
+</div>
+<div class="panel">
+<h2>Project Information</h2>
+<p>Project: <strong id="projectName">Not entered</strong></p>
+<p>Jurisdiction: <strong id="jurisdictionName">New York City</strong></p>
+<p>Construction: <strong id="constructionName">Type II-B</strong></p>
+</div>
+</section>
+
+<section id="occupancy" class="section">
+<div class="panel">
+<h2>Occupant Load Calculator</h2>
+<p class="muted">Calculate occupant load using a user-entered area and occupant load factor.</p>
+<label>Floor area (square feet)</label>
+<input type="number" id="area" min="0" step="0.01" placeholder="Example: 1200">
+<label>Occupant load factor (square feet/person)</label>
+<input type="number" id="factor" min="0.01" step="0.01" placeholder="Example: 100">
+<button onclick="calculateOccupancy()">Calculate occupant load</button>
+<div class="result" id="occupancyResult">Your calculation will appear here.</div>
+</div>
+</section>
+
+<section id="egress" class="section">
+<div class="panel">
+<h2>Preliminary Egress Workspace</h2>
+<label>Calculated occupant load</label>
+<input type="number" id="egressPeople" min="0" placeholder="Enter occupant load">
+<label>Available exit width (inches)</label>
+<input type="number" id="exitWidth" min="0" step="0.1" placeholder="Enter total available width">
+<label>Width factor (inches per person)</label>
+<input type="number" id="widthFactor" min="0.01" step="0.01" placeholder="Enter verified code factor">
+<button onclick="calculateEgress()">Calculate preliminary capacity</button>
+<div class="result" id="egressResult">Enter project information to begin.</div>
+<p class="muted">This is a preliminary arithmetic check, not a code-compliance determination. Exit number, arrangement, travel distance, door clear width, accessibility and other requirements must be checked separately.</p>
+</div>
+</section>
+
+<section id="details" class="section">
+<div class="panel">
+<h2>Construction Detail Workspace</h2>
+<p class="muted">Organize architectural construction details and assemblies.</p>
+<div class="grid">
+<div class="tile"><strong>2D Details</strong><small>Wall sections, roof details, parapets, thresholds and joints.</small></div>
+<div class="tile"><strong>3D Assemblies</strong><small>Explore layered building assemblies and component relationships.</small></div>
+<div class="tile"><strong>Roof Systems</strong><small>Membranes, insulation, drainage and edge conditions.</small></div>
+<div class="tile"><strong>Wall Systems</strong><small>CMU, gypsum, insulation and exterior cladding.</small></div>
+</div>
+<p class="muted">Detail authoring and 3D modeling are planned for a later development phase.</p>
+</div>
+</section>
+
+<div class="panel">
+<h3>Code Verification Notice</h3>
+<p class="muted">ARCH CODE ANALYZER is an early development tool. No code provisions or default occupant-load factors are assumed. Always verify applicable adopted codes, amendments, occupancy classifications and project-specific requirements before design or construction decisions.</p>
+</div>
+</main>
+<footer>ARCH CODE ANALYZER | Version 0.1 | Phase 1 Prototype</footer>
+
+<script>
+function show(id,button){
+document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+button.classList.add('active');
+}
+function calculateOccupancy(){
+const area=Number(document.getElementById('area').value);
+const factor=Number(document.getElementById('factor').value);
+const result=document.getElementById('occupancyResult');
+if(area<=0||factor<=0){
+result.textContent='Please enter a positive floor area and occupant load factor.';
+return;
+}
+const people=Math.ceil(area/factor);
+result.innerHTML='<strong>Calculated occupant load: '+people+' persons</strong><br>Area: '+area.toLocaleString()+' SF<br>Factor: '+factor+' SF/person<br>Calculation: '+area+' ÷ '+factor+' = '+(area/factor).toFixed(2)+'; rounded up to '+people+'.';
+}
+function calculateEgress(){
+const people=Number(document.getElementById('egressPeople').value);
+const width=Number(document.getElementById('exitWidth').value);
+const factor=Number(document.getElementById('widthFactor').value);
+const result=document.getElementById('egressResult');
+if(people<=0||width<=0||factor<=0){
+result.textContent='Enter positive values in all three fields.';
+return;
+}
+const capacity=Math.floor(width/factor);
+result.innerHTML='<strong>Preliminary arithmetic capacity: '+capacity+' persons</strong><br>Entered occupant load: '+people+'<br>Width-based capacity: '+capacity+'<br>'+ (capacity>=people?'The entered width meets the entered arithmetic factor.':'The entered width is below the entered arithmetic requirement.')+'<br><small>This does not establish code compliance.</small>';
+}
+function updateProject(){
+document.getElementById('projectName').textContent=document.getElementById('project').value||'Not entered';
+document.getElementById('jurisdictionName').textContent=document.getElementById('jurisdiction').selectedOptions[0].text;
+document.getElementById('constructionName').textContent=document.getElementById('construction').value;
+}
+['project','jurisdiction','construction'].forEach(id=>{
+document.getElementById(id).addEventListener('input',updateProject);
+document.getElementById(id).addEventListener('change',updateProject);
+});
+</script>
+</body>
+</html>
