@@ -59,6 +59,8 @@ footer{text-align:center;color:#899bb1;padding:25px;font-size:12px}
 </div>
 
 <nav>
+<button onclick="show('codeAnalysis',this)">Code Analysis</button>
+
 <button class="active" onclick="show('dashboard',this)">Dashboard</button>
 <button onclick="show('occupancy',this)">Occupancy</button>
 <button onclick="show('egress',this)">Egress</button>
@@ -130,6 +132,57 @@ footer{text-align:center;color:#899bb1;padding:25px;font-size:12px}
 <h3>Code Verification Notice</h3>
 <p class="muted">ARCH CODE ANALYZER is an early development tool. No code provisions or default occupant-load factors are assumed. Always verify applicable adopted codes, amendments, occupancy classifications and project-specific requirements before design or construction decisions.</p>
 </div>
+
+<section id="codeAnalysis" class="section">
+  <div class="panel">
+    <h2>Building Code Analysis</h2>
+    <p class="muted">Architectural code review for New York City and New Jersey projects.</p>
+
+    <h3>1. Occupancy Classification</h3>
+    <label>Primary occupancy group</label>
+    <select id="occupancyGroup">
+      <option value="">Select occupancy</option>
+      <option value="A">Group A - Assembly</option>
+      <option value="B">Group B - Business</option>
+      <option value="E">Group E - Educational</option>
+      <option value="F">Group F - Factory</option>
+      <option value="H">Group H - High Hazard</option>
+      <option value="I">Group I - Institutional</option>
+      <option value="M">Group M - Mercantile</option>
+      <option value="R">Group R - Residential</option>
+      <option value="S">Group S - Storage</option>
+      <option value="U">Group U - Utility</option>
+    </select>
+
+    <h3>2. Building Information</h3>
+    <label>Building area (SF)</label>
+    <input type="number" id="buildingArea" min="0">
+
+    <label>Number of stories above grade</label>
+    <input type="number" id="buildingStories" min="0">
+
+    <label>Construction type</label>
+    <select id="analysisConstruction">
+      <option value="">Select construction type</option>
+      <option>Type I-A</option>
+      <option>Type I-B</option>
+      <option>Type II-A</option>
+      <option>Type II-B</option>
+      <option>Type III-A</option>
+      <option>Type III-B</option>
+      <option>Type IV</option>
+      <option>Type V-A</option>
+      <option>Type V-B</option>
+    </select>
+
+    <h3>3. Code Review</h3>
+    <div class="result">
+      Enter project information to prepare your building code analysis.
+    </div>
+
+    <p class="muted">Preliminary analysis only. Applicable code editions and sections must be verified before determining compliance.</p>
+  </div>
+</section>
 </main>
 <footer>ARCH CODE ANALYZER | Version 0.1 | Phase 1 Prototype</footer>
 
