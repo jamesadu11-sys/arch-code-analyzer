@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 3</title>
+<title>ARCH CODE ANALYZER - Phase 4</title>
 
 <style>
 *{box-sizing:border-box}
@@ -132,6 +132,14 @@ footer{
 .diagram-exit-opening,.diagram-door-leaf{display:none}
 .diagram-route-label,.diagram-exit-label{display:none}
 .diagram-count{text-align:center;color:#8db9ff;font-weight:bold;margin:14px 0 4px}.input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.input-grid>div{min-width:0}.small-note{font-size:12px;color:#aab8ca;line-height:1.5}.status-good{color:#86efac}.status-warn{color:#fcd34d}
+.room-manager{overflow-x:auto}.room-manager table{min-width:620px}
+.room-manager input,.room-manager select{min-width:88px;padding:9px;font-size:14px}
+.action-row{display:flex;flex-wrap:wrap;gap:8px}.action-row button{margin-top:8px}
+.room-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.room-summary .tile{padding:11px}.room-summary strong{font-size:12px}
+.room-summary span{font-size:20px;font-weight:bold}
+.field-help{font-size:12px;color:#aab8ca;line-height:1.5;margin:5px 0 0}
+@media(max-width:480px){.room-summary{grid-template-columns:1fr 1fr}.input-grid{grid-template-columns:1fr 1fr}}
 .diagram-note{text-align:center;margin:8px 0 0}
 @media(max-width:480px){.diagram-shell{padding:9px}.diagram-room{aspect-ratio:1.1 / 1}.diagram-people{grid-template-columns:repeat(4,minmax(0,1fr));top:29%}}
 
@@ -149,7 +157,7 @@ footer{
 <header>
 <h1>ARCH CODE ANALYZER</h1>
 <p>Architectural Code Analysis & Construction Detail Platform</p>
-<strong>Professional Study Workspace | Phase 3</strong>
+<strong>Professional Study Workspace | Phase 4</strong>
 </header>
 
 <main>
@@ -394,6 +402,33 @@ adopted code. This worksheet does not determine compliance.
 </div>
 </div>
 <div class="panel">
+<h2>Multiple Room Occupant Load Schedule</h2>
+<p class="muted">Add spaces separately to build a preliminary room-by-room occupant load schedule. Enter the occupant load factor verified for each room and the applicable area basis.</p>
+<div class="input-grid">
+ <div><label for="newRoomName">Room / space name</label><input id="newRoomName" placeholder="Example: Electrical Room"></div>
+ <div><label for="newRoomArea">Area (SF)</label><input id="newRoomArea" type="number" min="0.01" step="0.01" placeholder="Example: 1201"></div>
+ <div><label for="newRoomFactor">Factor (SF/person)</label><input id="newRoomFactor" type="number" min="0.01" step="0.01" placeholder="Verified factor"></div>
+ <div><label for="newRoomBasis">Area basis</label><select id="newRoomBasis"><option>Net</option><option>Gross</option><option>Verify</option></select></div>
+</div>
+<div class="action-row">
+ <button type="button" onclick="addRoomToSchedule()">Add Room</button>
+ <button type="button" class="secondary" onclick="clearRoomSchedule()">Clear Schedule</button>
+</div>
+<div class="room-summary">
+ <div class="tile"><strong>ROOMS</strong><span id="roomTotalCount">0</span></div>
+ <div class="tile"><strong>TOTAL AREA</strong><span id="roomTotalArea">0 SF</span></div>
+ <div class="tile"><strong>TOTAL LOAD</strong><span id="roomTotalPeople">0</span></div>
+</div>
+<div class="room-manager">
+<table>
+<thead><tr><th>Room</th><th>Area</th><th>Basis</th><th>Factor</th><th>Load</th><th>Action</th></tr></thead>
+<tbody id="roomScheduleBody"><tr><td colspan="6">No rooms added yet.</td></tr></tbody>
+</table>
+</div>
+<p class="field-help">Schedule totals are arithmetic sums only. Confirm whether spaces are separate, accessory, mixed, or part of a larger function before using a combined building occupant load.</p>
+<div class="result" id="roomScheduleResult" aria-live="polite">Add a room to begin the schedule.</div>
+</div>
+<div class="panel">
 <h2>NYC Code References</h2>
 <table>
 <tr><th>Reference</th><th>Subject</th></tr>
@@ -425,7 +460,23 @@ Preliminary arithmetic capacity worksheet.
 <label>Verified width factor (inches/person)</label>
 <input type="number" id="widthFactor" min="0.01" step="0.01" placeholder="Enter verified factor">
 
-<button onclick="calculateEgress()">Calculate Exit Capacity</button>
+<h3>Exit Count and Arrangement</h3>
+<div class="input-grid">
+ <div><label for="exitsProvided">Exits provided</label><input type="number" id="exitsProvided" min="0" step="1" placeholder="Enter count"></div>
+ <div><label for="exitsRequired">Exits required by code review</label><input type="number" id="exitsRequired" min="0" step="1" placeholder="Enter verified count"></div>
+ <div><label for="exitSeparation">Exit separation provided (feet)</label><input type="number" id="exitSeparation" min="0" step="0.1" placeholder="Measured distance"></div>
+ <div><label for="exitSeparationRequired">Required separation (feet)</label><input type="number" id="exitSeparationRequired" min="0" step="0.1" placeholder="Verified criterion"></div>
+</div>
+<h3>Travel Distance and Common Path</h3>
+<div class="input-grid">
+ <div><label for="actualTravel">Actual exit access travel distance (feet)</label><input type="number" id="actualTravel" min="0" step="0.1" placeholder="Measured on plan"></div>
+ <div><label for="travelLimit">Applicable travel distance limit (feet)</label><input type="number" id="travelLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
+ <div><label for="actualCommonPath">Actual common path (feet)</label><input type="number" id="actualCommonPath" min="0" step="0.1" placeholder="Measured on plan"></div>
+ <div><label for="commonPathLimit">Applicable common path limit (feet)</label><input type="number" id="commonPathLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
+</div>
+<p class="field-help">Enter limits only after checking occupancy, sprinkler status, building conditions, adopted code edition and amendments. The tool does not select code limits automatically.</p>
+
+<button onclick="calculateEgress()">Calculate Preliminary Egress Checks</button>
 
 <div class="result" id="egressResult">
 Enter project information to begin.
@@ -603,7 +654,7 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.3 | Phase 3 Prototype
+ARCH CODE ANALYZER | Version 0.3 | Phase 4 Prototype
 </footer>
 
 <script>
@@ -775,33 +826,43 @@ function drawOccupancyPlan(v){
  });
 });
 
-// EGRESS CALCULATOR
+// PRELIMINARY EGRESS CHECKS
 function calculateEgress(){
- const peopleText=document.getElementById('egressPeople').value;
- const widthText=document.getElementById('exitWidth').value;
- const factorText=document.getElementById('widthFactor').value;
- const people=Number(peopleText), width=Number(widthText), factor=Number(factorText);
  const result=document.getElementById('egressResult');
-
- if(peopleText===''||widthText===''||factorText===''||people<=0||width<=0||factor<=0||
- !Number.isFinite(people)||!Number.isFinite(width)||!Number.isFinite(factor)){
-  result.textContent='Enter positive values in all three fields.';
+ const read=id=>document.getElementById(id).value.trim();
+ const number=id=>read(id)===''?null:Number(read(id));
+ const people=number('egressPeople'), width=number('exitWidth'), factor=number('widthFactor');
+ if(people===null||width===null||factor===null||![people,width,factor].every(Number.isFinite)||people<=0||width<=0||factor<=0){
+  result.textContent='Enter positive occupant load, available exit width and verified width factor values.';
   return;
  }
-
- const capacity=Math.floor(width/factor);
- const required=people*factor;
-
- result.innerHTML=
- '<strong>Preliminary width-based capacity: '+capacity+' persons</strong>'+
- '<br>Entered occupant load: '+people+
- '<br>Available width: '+width+' inches'+
- '<br>Entered width factor: '+factor+' inches/person'+
- '<br>Arithmetic required width: '+required.toFixed(2)+' inches'+
- '<br>Result: '+(capacity>=people?
- 'Entered width meets this arithmetic comparison.':
- 'Entered width is below this arithmetic comparison.')+
- '<br><small>This is not a complete means-of-egress compliance check.</small>';
+ const capacity=Math.floor(width/factor), requiredWidth=people*factor;
+ const checks=[];
+ const compare=(label,actualId,limitId,unit)=>{
+  const a=number(actualId),l=number(limitId);
+  if(a!==null&&l!==null){
+   if(!Number.isFinite(a)||!Number.isFinite(l)||a<0||l<0){checks.push('<br>'+label+': invalid value entered.');return;}
+   checks.push('<br>'+label+': '+a+' '+unit+' / entered criterion '+l+' '+unit+' — <strong class="'+(a<=l?'status-good':'status-warn')+'">'+(a<=l?'Within entered criterion':'Exceeds entered criterion')+'</strong>');
+  }else if(a!==null||l!==null){
+   checks.push('<br>'+label+': enter both the measured value and verified criterion to compare.');
+  }
+ };
+ const exits=number('exitsProvided'),requiredExits=number('exitsRequired');
+ if(exits!==null&&requiredExits!==null){
+  const valid=Number.isInteger(exits)&&Number.isInteger(requiredExits)&&exits>=0&&requiredExits>=0;
+  checks.push('<br>Exit count: '+(valid?exits+' provided / '+requiredExits+' entered as required — <strong class="'+(exits>=requiredExits?'status-good':'status-warn')+'">'+(exits>=requiredExits?'Meets entered count':'Below entered count')+'</strong>':'invalid count; use non-negative whole numbers.'));
+ }else if(exits!==null||requiredExits!==null){checks.push('<br>Exit count: enter both provided and required counts to compare.');}
+ compare('Exit separation','exitSeparation','exitSeparationRequired','ft');
+ compare('Exit access travel distance','actualTravel','travelLimit','ft');
+ compare('Common path of egress travel','actualCommonPath','commonPathLimit','ft');
+ result.innerHTML='<strong>Preliminary width-based capacity: '+capacity+' persons</strong>'+
+  '<br>Entered occupant load: '+people+
+  '<br>Available exit width: '+width+' in'+
+  '<br>Verified width factor entered: '+factor+' in/person'+
+  '<br>Arithmetic required width: '+requiredWidth.toFixed(2)+' in'+
+  '<br>Width comparison: <strong class="'+(capacity>=people?'status-good':'status-warn')+'">'+(capacity>=people?'Capacity meets entered arithmetic comparison':'Capacity is below entered arithmetic comparison')+'</strong>'+
+  checks.join('')+
+  '<hr><small>These are arithmetic screening checks, not a code-compliance determination. Exit count, exit separation, travel distance, common path and width factors depend on the applicable adopted code, occupancy, sprinkler protection, building configuration, exceptions and amendments. Verify all criteria and measurements independently.</small>';
 }
 
 // BUILDING AREA AND HEIGHT
@@ -883,6 +944,51 @@ function analyzeCode(){
  '<br>4. Review fire-resistance requirements.'+
  '<br>5. Review means of egress.'+
  '<br>6. Confirm applicable code amendments.';
+}
+
+// MULTI-ROOM OCCUPANT LOAD SCHEDULE
+let roomSchedule=[];
+function addRoomToSchedule(){
+ const name=document.getElementById('newRoomName').value.trim();
+ const areaText=document.getElementById('newRoomArea').value.trim();
+ const factorText=document.getElementById('newRoomFactor').value.trim();
+ const area=Number(areaText),factor=Number(factorText);
+ const result=document.getElementById('roomScheduleResult');
+ if(!name||areaText===''||factorText===''||!Number.isFinite(area)||!Number.isFinite(factor)||area<=0||factor<=0){
+  result.textContent='Enter a room name, positive area and positive verified occupant load factor.';
+  return;
+ }
+ roomSchedule.push({name,area,factor,basis:document.getElementById('newRoomBasis').value});
+ renderRoomSchedule();
+ document.getElementById('newRoomName').value='';
+ document.getElementById('newRoomArea').value='';
+ document.getElementById('newRoomFactor').value='';
+}
+function removeScheduledRoom(index){
+ if(!Number.isInteger(index)||index<0||index>=roomSchedule.length)return;
+ roomSchedule.splice(index,1);renderRoomSchedule();
+}
+function clearRoomSchedule(){
+ roomSchedule=[];renderRoomSchedule();
+}
+function renderRoomSchedule(){
+ const body=document.getElementById('roomScheduleBody');
+ const count=roomSchedule.length;
+ const area=roomSchedule.reduce((sum,r)=>sum+r.area,0);
+ const people=roomSchedule.reduce((sum,r)=>sum+Math.ceil(r.area/r.factor),0);
+ document.getElementById('roomTotalCount').textContent=count;
+ document.getElementById('roomTotalArea').textContent=area.toLocaleString(undefined,{maximumFractionDigits:2})+' SF';
+ document.getElementById('roomTotalPeople').textContent=people;
+ if(!count){
+  body.innerHTML='<tr><td colspan="6">No rooms added yet.</td></tr>';
+  document.getElementById('roomScheduleResult').textContent='Add a room to begin the schedule.';
+  return;
+ }
+ body.innerHTML=roomSchedule.map((r,i)=>{
+  const load=Math.ceil(r.area/r.factor);
+  return '<tr><td>'+escapeHTML(r.name)+'</td><td>'+r.area.toLocaleString()+' SF</td><td>'+escapeHTML(r.basis)+'</td><td>'+r.factor+' SF/person</td><td><strong>'+load+'</strong></td><td><button type="button" class="secondary" onclick="removeScheduledRoom('+i+')">Remove</button></td></tr>';
+ }).join('');
+ document.getElementById('roomScheduleResult').innerHTML='<strong>Preliminary schedule total: '+people+' occupants</strong><br>Combined entered area: '+area.toLocaleString(undefined,{maximumFractionDigits:2})+' SF<br>Rooms included: '+count+'<br><small>Each room load is rounded up individually before summing. Confirm the governing code methodology and whether the spaces should be evaluated independently or together.</small>';
 }
 
 // CONSTRUCTION DETAIL NOTES
