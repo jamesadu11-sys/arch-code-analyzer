@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 11</title>
+<title>ARCH CODE ANALYZER - Phase 10</title>
 
 <style>
 *{box-sizing:border-box}
@@ -157,7 +157,7 @@ footer{
 <header>
 <h1>ARCH CODE ANALYZER</h1>
 <p>Architectural Code Analysis & Construction Detail Platform</p>
-<strong>Architectural Document QC Workspace | Phase 8</strong>
+<strong>Architectural Document QC Workspace | Phase 10</strong>
 </header>
 
 <main>
@@ -652,18 +652,21 @@ Your detail notes will appear here.
 <section id="pdfreview" class="section">
 <div class="panel">
 <h2>PDF Drawing Review + AI Assistant</h2>
-<p class="muted">Upload an architectural construction document set to view, inspect, and mark up the original PDF drawing pages.</p>
+<p class="muted">Upload a complete architectural construction document set for spelling review, architectural quality control, cross-reference checking, and detail research assistance.</p>
 <label for="drawingPdf">Upload architectural PDF</label>
 <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
 <div class="result" id="pdfStatus">No drawing uploaded yet.</div>
+<div id="pdfPages" class="grid" style="margin-top:12px"></div>
+<div class="result" id="phase7IndexSummary" style="margin-top:12px">Phase 7: the complete drawing index will appear here after all PDF pages are processed.</div>
+<div id="phase7PageIndex" class="grid" style="margin-top:12px"></div>
 <div id="pdfPreviewWrap" style="display:none;margin-top:14px">
 <label>PDF preview</label>
 <iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
 </div>
 
 <div class="panel" id="phase9MarkupPanel">
-<h2>Phase 13 / PDF Quality Control & Markup</h2>
-<p class="muted">Use the uploaded drawing itself as the quality-control workspace. Place numbered comments at the exact drawing locations, record suggested corrections, and export an annotated PDF. Automated text screening is intentionally removed from the page; future AI findings will need verified page locations before they are drawn onto the PDF.</p>
+<h2>Phase 9 / Mark Up the Actual PDF</h2>
+<p class="muted">Use the drawing page as the quality-control workspace. Select a page, choose a review category, enter the issue, then click the exact location on the PDF to place a numbered markup. Markups can be exported as a new annotated PDF.</p>
 <div class="grid">
 <div><label for="phase9PageNumber">PDF page</label><input id="phase9PageNumber" type="number" min="1" value="1" onchange="phase9RenderPage()"></div>
 <div><label for="phase9Category">Markup category</label><select id="phase9Category"><option>Spelling / drafting</option><option>Cross-reference</option><option>Architectural QC</option><option>Code reference</option><option>Detail refinement</option><option>Coordination</option><option>Dimension / annotation</option></select></div>
@@ -688,6 +691,33 @@ Your detail notes will appear here.
 </div>
 
 
+<div class="panel" id="phase10CrossCheckPanel">
+<h2>Phase 10 / Set-Wide Spelling & Cross-Reference Check</h2>
+<p class="muted">Scan searchable text across the uploaded drawing set. Review likely spelling issues, inconsistent terminology, and sheet references that may not match the drawing index. Select a finding to load it into the PDF markup tool.</p>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
+<button onclick="phase10RunCrossCheck()">Run set-wide check</button>
+<button class="secondary" onclick="phase10CopyReport()">Copy cross-reference report</button>
+</div>
+<div class="result" id="phase10Summary">Upload a PDF drawing set, then run the set-wide check.</div>
+<div id="phase10Findings" style="margin-top:12px"></div>
+</div>
+
+<div class="panel" id="phase8QcPanel">
+<h2>Phase 8 / Construction Document Quality Control</h2>
+<p class="muted">Review the uploaded construction set for text-quality issues, drawing coordination candidates, cross-reference candidates, and detail-review needs. Automated findings are suggestions for architect verification, not approved corrections.</p>
+<div class="grid">
+<div class="result"><strong>01 / Text & spelling review</strong><br><span class="muted">Find likely misspellings, repeated words, inconsistent terms, and suspicious text fragments.</span></div>
+<div class="result"><strong>02 / Cross-reference review</strong><br><span class="muted">Compare detected sheet/detail references with the uploaded drawing index and sheet candidates.</span></div>
+<div class="result"><strong>03 / Architectural QC prompts</strong><br><span class="muted">Flag items that deserve a coordination check across plans, elevations, sections, schedules, and details.</span></div>
+<div class="result"><strong>04 / Detail research requests</strong><br><span class="muted">Prepare a detail-specific research brief for manufacturer literature, technical references, and applicable code sources.</span></div>
+</div>
+<button onclick="phase8RunLocalQc()">Run document QC screening</button>
+<button class="secondary" onclick="phase8CopyQcReport()">Copy QC findings</button>
+<div class="result" id="phase8QcSummary">Upload a PDF first, then run the preliminary QC screening.</div>
+<div id="phase8QcFindings" style="margin-top:12px"></div>
+<label for="phase8ReviewFocus">Additional review focus</label>
+<textarea id="phase8ReviewFocus" placeholder="Example: Check door schedule against floor plans, verify wall-type references, review roof edge details, and identify inconsistent room names."></textarea>
+</div>
 
 <div class="panel">
 <h2>Detected Drawing Information</h2>
@@ -742,10 +772,107 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.11 | PDF Markup QC Workspace
+ARCH CODE ANALYZER | Version 1.0 | Phase 10 Cross-Reference Review
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
+// PHASE 10 — searchable-text spelling and drawing-set cross-reference screening.
+// This is a local screening aid, not a connected AI model or a substitute for visual review.
+let phase10ReportText = "";
+let phase10Findings = [];
+
+function phase10NormalizeSheet(value){
+ return String(value||"").toUpperCase().replace(/[–—]/g,"-").replace(/\s+/g,"").replace(/^([A-Z]{1,3})(\d)/,"$1-$2");
+}
+function phase10PageForOffset(text, offset){
+ const before=text.slice(0,offset);
+ const matches=[...before.matchAll(/--- PAGE (\d+) ---/g)];
+ return matches.length ? Number(matches[matches.length-1][1]) : 1;
+}
+function phase10AddFinding(f){
+ phase10Findings.push(f);
+}
+function phase10RunCrossCheck(){
+ const summary=document.getElementById("phase10Summary");
+ const holder=document.getElementById("phase10Findings");
+ if(!uploadedPdfText.trim()){summary.textContent="Upload a PDF construction document set first.";return;}
+ phase10Findings=[];
+ const pages=phase7PageRecords||[];
+ const indexPage=pages.find(p=>/list of drawings|drawing index|sheet index/i.test(p.text||""));
+ const indexText=indexPage?.text||"";
+ const indexSheets=new Set((indexText.match(/\b[A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?\b/g)||[]).map(phase10NormalizeSheet));
+ const typoRules=[
+  ["teh","the"],["thier","their"],["recieve","receive"],["seperate","separate"],
+  ["occured","occurred"],["wich","which"],["adn","and"],["definately","definitely"],
+  [" accomodate"," accommodate"],["maintenence","maintenance"],["refered","referred"],
+  ["lenght","length"],["widht","width"],["architechtural","architectural"],
+  ["concretee","concrete"],["insullation","insulation"],["waterproofingg","waterproofing"]
+ ];
+ pages.forEach(p=>{
+  const text=p.text||"";
+  typoRules.forEach(([wrong,correct])=>{
+   const re=new RegExp("\\b"+wrong.trim()+"\\b","gi"); let m, count=0;
+   while((m=re.exec(text)) && count<5){
+    phase10AddFinding({kind:"Possible spelling",page:p.page,sheet:p.sheetCandidates?.[0]?.value||"Confirm sheet",issue:"Possible spelling: “"+m[0]+"” → “"+correct+"”",excerpt:text.slice(Math.max(0,m.index-65),Math.min(text.length,m.index+100)).replace(/\s+/g," "),note:"Verify the word in the drawing. Suggested correction: "+correct+"."});
+    count++;
+   }
+  });
+  const repeated=/\b([A-Za-z]{2,})\s+\1\b/gi; let m, count=0;
+  while((m=repeated.exec(text)) && count<8){
+   phase10AddFinding({kind:"Repeated word",page:p.page,sheet:p.sheetCandidates?.[0]?.value||"Confirm sheet",issue:"Repeated word: “"+m[0]+"”",excerpt:text.slice(Math.max(0,m.index-65),Math.min(text.length,m.index+100)).replace(/\s+/g," "),note:"Check whether this is an accidental duplicated word or an intentional label."});
+   count++;
+  }
+ });
+ // Compare sheet-like references found on each page with the detected drawing index.
+ const refRe=/(?:SEE|REFER(?:ENCE)?\s+TO|DETAIL|DWG\.?|SHEET)\s*(?:NO\.?\s*)?([A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?)(?:\s*(?:,|\/|AND)?\s*(?:DETAIL|DET\.?)\s*#?\s*(\d+[A-Z]?))?/gi;
+ pages.forEach(p=>{
+  const text=p.text||""; let m, count=0;
+  while((m=refRe.exec(text)) && count<30){
+   const target=phase10NormalizeSheet(m[1]);
+   if(indexSheets.size && !indexSheets.has(target)){
+    phase10AddFinding({kind:"Sheet reference not matched",page:p.page,sheet:p.sheetCandidates?.[0]?.value||"Confirm sheet",issue:"Reference "+target+" was not found in the detected drawing index.",excerpt:text.slice(Math.max(0,m.index-70),Math.min(text.length,m.index+120)).replace(/\s+/g," "),note:"Verify the referenced sheet number against the drawing index and confirm the intended detail or sheet."});
+    count++;
+   }
+  }
+ });
+ // Identify inconsistent spellings of common construction terms across the full set.
+ const variants=[
+  {terms:["gypsum board","gyp board","gypsum bd"],label:"Gypsum board terminology"},
+  {terms:["fire-rated","fire rated","fire rating"],label:"Fire-rating terminology"},
+  {terms:["stainless steel","stainless-steel","ss"],label:"Stainless-steel terminology"},
+  {terms:["waterproofing","water proofing","water-proofing"],label:"Waterproofing terminology"},
+  {terms:["gravel stop","gravel-stop"],label:"Gravel-stop terminology"},
+  {terms:["vapor barrier","vapour barrier","vapor retarder"],label:"Vapor-barrier terminology"}
+ ];
+ const all=pages.map(p=>p.text||"").join("\n").toLowerCase();
+ variants.forEach(v=>{
+  const found=v.terms.filter(t=>all.includes(t));
+  if(found.length>1){
+   phase10AddFinding({kind:"Terminology consistency",page:"Multiple",sheet:"Multiple",issue:v.label+" appears in multiple forms: "+found.join(" / "),excerpt:"Detected variants: "+found.join(", "),note:"Confirm the office/project standard terminology and make the wording consistent where appropriate."});
+  }
+ });
+ const count=phase10Findings.length;
+ phase10ReportText="ARCH CODE ANALYZER — PHASE 10 SET-WIDE CHECK\nFile: "+uploadedPdfName+"\nPages: "+phase7DocumentPageCount+"\nFindings: "+count+"\n\n"+phase10Findings.map((f,i)=>(i+1)+". "+f.kind+"\nPage/sheet: "+f.page+" / "+f.sheet+"\n"+f.issue+"\nExcerpt: "+f.excerpt+"\nReview: "+f.note).join("\n\n")+"\n\nScreening is text-based and may produce false positives or miss errors. Verify every finding against the rendered PDF. It does not currently use a connected AI model.";
+ summary.innerHTML="<strong>Set-wide screening complete.</strong><br>"+count+" review candidate(s) found across "+pages.length+" indexed page(s).<br><span class='muted'>This version checks extracted searchable text using local rules. It is not yet connected to an AI model and does not visually verify drawing geometry.</span>";
+ holder.innerHTML=count?phase10Findings.map((f,i)=>'<div class="result" style="margin-bottom:9px"><strong>'+(i+1)+'. '+escapeHTML(f.kind)+'</strong><br>'+escapeHTML(f.issue)+'<br><span class="muted">Page/sheet: '+escapeHTML(String(f.page))+' / '+escapeHTML(String(f.sheet))+'</span><br><small>'+escapeHTML(f.excerpt)+'</small><br><button class="secondary" onclick="phase10SendToMarkup('+i+')">Review / mark up this finding</button></div>').join(""):'<div class="result">No candidates were found by these screening rules. This does not mean the drawing set is error-free.</div>';
+}
+function phase10SendToMarkup(i){
+ const f=phase10Findings[i]; if(!f)return;
+ document.getElementById("phase9PageNumber").value=Number(f.page)||1;
+ document.getElementById("phase9Category").value=f.kind.toLowerCase().includes("spelling")||f.kind.toLowerCase().includes("repeated")?"Spelling / drafting":"Cross-reference";
+ document.getElementById("phase9Severity").value="Review";
+ document.getElementById("phase9Note").value=f.issue+"\n"+f.note+"\nExtracted text: "+f.excerpt;
+ phase9RenderPage();
+ document.getElementById("phase9PlacementStatus").textContent="Finding loaded. Inspect the drawing page, then click “Click PDF to place markup” and select the exact location.";
+ document.getElementById("phase9MarkupPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function phase10CopyReport(){
+ if(!phase10ReportText){document.getElementById("phase10Summary").textContent="Run the set-wide check first.";return;}
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(phase10ReportText).then(()=>document.getElementById("phase10Summary").textContent="Set-wide report copied.").catch(()=>document.getElementById("phase10Summary").textContent=phase10ReportText);}
+ else document.getElementById("phase10Summary").textContent=phase10ReportText;
+}
+
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 
@@ -1201,23 +1328,7 @@ async function phase9RenderPage(){
  canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";overlay.style.width=viewport.width+"px";overlay.style.height=viewport.height+"px";
  phase9Viewport=viewport;document.getElementById("phase9CanvasStage").style.display="block";
  await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
- overlay.onclick=function(ev){
-  if(!phase9PlacementActive)return;
-  const r=overlay.getBoundingClientRect();
-  const displayX=ev.clientX-r.left,displayY=ev.clientY-r.top;
-  const x=displayX/r.width,y=displayY/r.height;
-  // Convert the clicked screen point through PDF.js so the exported annotation
-  // lands correctly even on rotated PDF pages.
-  const pdfPoint=phase9Viewport.convertToPdfPoint(displayX,displayY);
-  const note=document.getElementById("phase9Note").value.trim();
-  phase9Annotations.push({
-    page:pageNum,x,y,pdfX:pdfPoint[0],pdfY:pdfPoint[1],
-    category:document.getElementById("phase9Category").value,
-    severity:document.getElementById("phase9Severity").value,note
-  });
-  phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);
-  document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";
-};
+ overlay.onclick=function(ev){if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
 }
 function phase9DrawOverlay(pageNum){
  const c=document.getElementById("phase9OverlayCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);
@@ -1230,115 +1341,42 @@ function phase9RenderList(){
 function phase9GoToMarkup(i){document.getElementById("phase9PageNumber").value=phase9Annotations[i].page;phase9RenderPage();}
 function phase9DeleteMarkup(i){phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();}
 async function phase9ExportAnnotatedPdf(){
- if(!phase9PdfBytes||!phase9Annotations.length){
-  document.getElementById("phase9PlacementStatus").textContent="Upload a PDF and place at least one markup before exporting.";return;
- }
- if(!window.PDFLib){
-  document.getElementById("phase9PlacementStatus").textContent="PDF export library did not load. Check your internet connection and refresh.";return;
- }
- try{
-  const {PDFDocument,StandardFonts,rgb}=PDFLib;
-  const pdfDoc=await PDFDocument.load(phase9PdfBytes);
-  const font=await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  const pages=pdfDoc.getPages();
-
-  phase9Annotations.forEach((a,i)=>{
-   const page=pages[a.page-1];
-   const size=page.getSize();
-   // New markups store true PDF coordinates converted from the visible page.
-   // The fallback supports annotations created before this update.
-   const x=Number.isFinite(a.pdfX)?a.pdfX:a.x*size.width;
-   const y=Number.isFinite(a.pdfY)?a.pdfY:(1-a.y)*size.height;
-   const number=String(i+1);
-   const radius=13;
-   const fontSize=11;
-   const textWidth=font.widthOfTextAtSize(number,fontSize);
-
-   // Draw a white halo, red numbered circle, then a larger centered white number.
-   page.drawCircle({
-    x,y,size:radius+1,
-    color:rgb(1,1,1),borderColor:rgb(1,1,1),borderWidth:1
-   });
-   page.drawCircle({
-    x,y,size:radius,
-    color:rgb(0.88,0.08,0.08),borderColor:rgb(1,1,1),borderWidth:1.5
-   });
-   page.drawText(number,{
-    x:x-textWidth/2,
-    y:y-fontSize*0.34,
-    size:fontSize,font,color:rgb(1,1,1)
-   });
-
-   const label=number+". "+a.category+" / "+a.severity+": "+a.note;
-   const max=Math.max(180,Math.min(360,size.width*.48));
-   const words=label.split(/\\s+/);
-   const lines=[];
-   let line="";
-   words.forEach(w=>{
-    const test=line?line+" "+w:w;
-    if(font.widthOfTextAtSize(test,8)>max&&line){lines.push(line);line=w;}
-    else line=test;
-   });
-   if(line)lines.push(line);
-   let yy=Math.max(18,y-radius-15);
-   lines.forEach(t=>{
-    page.drawText(t,{
-     x:Math.min(Math.max(8,x+radius+5),Math.max(8,size.width-max-8)),
-     y:yy,size:8,font,color:rgb(.65,.04,.04)
-    });
-    yy-=10;
-   });
-  });
-
-  const bytes=await pdfDoc.save();
-  const blob=new Blob([bytes],{type:"application/pdf"});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;
-  a.download=(uploadedPdfName||"drawing-set.pdf").replace(/\\.pdf$/i,"")+"_MARKED_UP.pdf";
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),30000);
-  document.getElementById("phase9PlacementStatus").textContent=
-   "Annotated PDF exported with "+phase9Annotations.length+" clearly numbered markup(s). Open the downloaded file to verify the red numbered circles and notes.";
- }catch(e){
-  document.getElementById("phase9PlacementStatus").textContent="Could not export annotated PDF: "+e.message;
- }
+ if(!phase9PdfBytes||!phase9Annotations.length){document.getElementById("phase9PlacementStatus").textContent="Upload a PDF and place at least one markup before exporting.";return;}
+ if(!window.PDFLib){document.getElementById("phase9PlacementStatus").textContent="PDF export library did not load. Check your internet connection and refresh.";return;}
+ try{const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes),font=await pdfDoc.embedFont(StandardFonts.Helvetica),pages=pdfDoc.getPages();
+ phase9Annotations.forEach((a,i)=>{const page=pages[a.page-1],size=page.getSize(),x=a.x*size.width,y=(1-a.y)*size.height;page.drawCircle({x,y,size:11,color:rgb(0.88,0.12,0.12),borderColor:rgb(1,1,1),borderWidth:1});page.drawText(String(i+1),{x:x-3.2,y:y-3.5,size:9,font,color:rgb(1,1,1)});const label=(i+1)+". "+a.category+" / "+a.severity+": "+a.note;const max=Math.max(180,Math.min(360,size.width*.48));const words=label.split(/\s+/);let lines=[],line="";words.forEach(w=>{const test=line?line+" "+w:w;if(font.widthOfTextAtSize(test,8)>max&&line){lines.push(line);line=w;}else line=test;});if(line)lines.push(line);let yy=Math.max(18,y-25);lines.forEach(t=>{page.drawText(t,{x:Math.min(x+14,size.width-max-8),y:yy,size:8,font,color:rgb(.65,.04,.04)});yy-=10;});});
+ const bytes=await pdfDoc.save(),blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_MARKED_UP.pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);document.getElementById("phase9PlacementStatus").textContent="Annotated PDF exported with "+phase9Annotations.length+" markup(s).";
+ }catch(e){document.getElementById("phase9PlacementStatus").textContent="Could not export annotated PDF: "+e.message;}
 }
 
 async function handleDrawingUpload(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
- if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){
-  document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;
- }
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
  uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
- phase9PdfDocument=null;phase9PdfBytes=null;phase9Annotations=[];phase9PlacementActive=false;phase9RenderList();
- document.getElementById("pdfStatus").textContent="Loading PDF for visual review and markup...";
+ document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
  if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
- uploadedPdfUrl=URL.createObjectURL(file);
- document.getElementById("pdfPreview").src=uploadedPdfUrl;
- document.getElementById("pdfPreviewWrap").style.display="block";
+ uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
+ document.getElementById("pdfPages").innerHTML="";document.getElementById("phase7PageIndex").innerHTML="";
  try{
-  if(!window.pdfjsLib)throw new Error("PDF viewing library did not load. Check your internet connection and refresh.");
+  if(!window.pdfjsLib)throw new Error("PDF reading library did not load. Check your internet connection and refresh.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  // Keep a separate, untouched byte copy for exporting annotations.
-  const originalBytes=new Uint8Array(await file.arrayBuffer());
-  phase9PdfBytes=originalBytes.slice();
-  const pdfJsBytes=originalBytes.slice();
-  const pdf=await pdfjsLib.getDocument({data:pdfJsBytes}).promise;
-  phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();
-  phase7DocumentPageCount=pdf.numPages;
-  document.getElementById("pdfStatus").textContent=
-   file.name+" | "+pdf.numPages+" page(s) loaded | Ready for visual review and PDF markup.";
-  document.getElementById("detSheet").value="";
-  document.getElementById("detType").value="";
-  document.getElementById("detDimensions").value="";
-  document.getElementById("pdfReviewResult").textContent=
-   "PDF loaded for visual review. Select a page in the markup workspace to inspect and annotate the original drawing.";
-  document.getElementById("phase9PageNumber").value=1;
-  await phase9RenderPage();
- }catch(err){
-  document.getElementById("pdfStatus").textContent="Could not load this PDF: "+err.message;
- }
+  const bytes=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise;phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
+  const pageSummaries=[];
+  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+   const page=await pdf.getPage(pageNo),content=await page.getTextContent();
+   const text=content.items.map(item=>item.str).filter(Boolean).join(" ");
+   uploadedPdfText+="\n\n--- PAGE "+pageNo+" ---\n"+text;
+   phase7PageRecords.push({page:pageNo,text,classification:phase7ClassifyPage(text),sheetCandidates:phase7FindSheetCandidates(text),title:phase7PageTitle(text)});
+   pageSummaries.push("Page "+pageNo+": "+(text.trim()?text.trim().slice(0,180):"[No selectable text detected; may be scanned]"));
+  }
+  document.getElementById("pdfStatus").textContent=file.name+" | "+pdf.numPages+" page(s) reviewed | "+uploadedPdfText.length+" extracted characters.";
+  document.getElementById("pdfPages").innerHTML=pageSummaries.map(p=>'<div class="result">'+escapeHTML(p)+'</div>').join("");
+  phase7RenderIndex();
+  // Do not auto-fill sheet or drawing type from a document-wide first match.
+  document.getElementById("detSheet").value="";document.getElementById("detType").value="";
+  document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
+  document.getElementById("pdfReviewResult").textContent="All "+pdf.numPages+" pages have been indexed. Review the page-by-page candidates and confirm the correct drawing sheet before generating a report.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();
+ }catch(err){document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";}
 }
 
 function runPreliminaryPdfReview(){
