@@ -816,7 +816,7 @@ Your detail notes will appear here.
 
 
 <div class="panel" id="phase11AnonymizePanel">
-<h2>Protect Project Information</h2>
+<h2>Phase 11 / Hide Entire Title Blocks</h2>
 <p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet in the lower drawing workspace by dragging from one corner to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified.</p>
 <div class="result" style="border:1px solid #b7791f">
 <strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
@@ -1644,12 +1644,12 @@ async function handleDrawingUpload(event){
    pageSummaries.push("Page "+pageNo+": "+(text.trim()?text.trim().slice(0,180):"[No selectable text detected; may be scanned]"));
   }
   document.getElementById("pdfStatus").textContent=file.name+" | "+pdf.numPages+" page(s) reviewed | "+uploadedPdfText.length+" extracted characters.";
-  document.getElementById("pdfPages").innerHTML=pageSummaries.map(p=>'<div class="result">'+escapeHTML(p)+'</div>').join("");
+  document.getElementById("pdfPages").innerHTML="";
   phase7RenderIndex();
   // Do not auto-fill sheet or drawing type from a document-wide first match.
   document.getElementById("detSheet").value="";document.getElementById("detType").value="";
   document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
-  document.getElementById("pdfReviewResult").textContent="All "+pdf.numPages+" pages have been indexed. Review the page-by-page candidates and confirm the correct drawing sheet before generating a report.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();phase11UpdateStatus();
+  document.getElementById("pdfReviewResult").textContent="PDF loaded. Use the drawing preview and review tools below.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();phase11UpdateStatus();
  }catch(err){document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";}
 }
 
