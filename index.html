@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 2</title>
+<title>ARCH CODE ANALYZER - Phase 3</title>
 
 <style>
 *{box-sizing:border-box}
@@ -125,14 +125,13 @@ footer{
 .diagram-shell{background:#101827;border:1px solid #34445c;border-radius:14px;padding:16px}
 .diagram-room{position:relative;width:100%;max-width:700px;aspect-ratio:1.35 / 1;margin:8px auto 0;overflow:hidden;background:#101827;border:1px solid #475569;border-radius:8px}
 .diagram-room-title{position:absolute;z-index:2;top:5%;left:0;width:100%;text-align:center;color:#93c5fd;font-size:clamp(14px,2.5vw,20px);font-weight:bold;overflow-wrap:anywhere}
-.diagram-wall{position:absolute;left:9%;right:9%;top:16%;bottom:18%;border:clamp(4px,1vw,8px) solid #cbd5e1;box-shadow:inset 0 0 0 2px #64748b;background:#172438}
+.diagram-wall{display:none}
 .diagram-people{position:absolute;z-index:2;top:27%;left:14%;right:14%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1.5vw,12px);justify-items:center;align-items:center;color:#93c5fd;font-size:clamp(16px,3vw,27px)}
+.diagram-plan-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.diagram-plan-svg text{font-family:Arial,sans-serif;fill:#cbd5e1;font-size:3px}.diagram-plan-svg .dim{stroke:#94a3b8;stroke-width:.35;fill:none}.diagram-plan-svg .wall{stroke:#cbd5e1;stroke-width:2.2;fill:#172438}.diagram-plan-svg .door{stroke:#f8fafc;stroke-width:.8;fill:none}.diagram-plan-svg .route{stroke:#facc15;stroke-width:1.15;stroke-dasharray:2.5 1.5;fill:none}.diagram-plan-svg .door-gap{stroke:#101827;stroke-width:3.4}.diagram-plan-svg .route-label{fill:#facc15;font-weight:bold}.diagram-plan-svg .exit-label{fill:#93c5fd;font-weight:bold}
 .diagram-egress{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none}
-.diagram-exit-opening{position:absolute;z-index:4;right:8%;bottom:16%;width:12%;height:5%;background:#172438}
-.diagram-door-leaf{position:absolute;z-index:4;right:8%;bottom:16%;width:12%;height:3px;background:#f8fafc;transform-origin:right center;transform:rotate(-90deg)}
-.diagram-route-label{position:absolute;z-index:4;left:10%;bottom:7%;color:#facc15;font-size:clamp(10px,1.8vw,13px);font-weight:bold}
-.diagram-exit-label{position:absolute;z-index:4;right:7%;bottom:5%;color:#93c5fd;font-size:clamp(10px,1.8vw,13px);font-weight:bold}
-.diagram-count{text-align:center;color:#8db9ff;font-weight:bold;margin:14px 0 4px}
+.diagram-exit-opening,.diagram-door-leaf{display:none}
+.diagram-route-label,.diagram-exit-label{display:none}
+.diagram-count{text-align:center;color:#8db9ff;font-weight:bold;margin:14px 0 4px}.input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.input-grid>div{min-width:0}.small-note{font-size:12px;color:#aab8ca;line-height:1.5}.status-good{color:#86efac}.status-warn{color:#fcd34d}
 .diagram-note{text-align:center;margin:8px 0 0}
 @media(max-width:480px){.diagram-shell{padding:9px}.diagram-room{aspect-ratio:1.1 / 1}.diagram-people{grid-template-columns:repeat(4,minmax(0,1fr));top:29%}}
 
@@ -150,7 +149,7 @@ footer{
 <header>
 <h1>ARCH CODE ANALYZER</h1>
 <p>Architectural Code Analysis & Construction Detail Platform</p>
-<strong>Professional Study Workspace | Phase 2</strong>
+<strong>Professional Study Workspace | Phase 3</strong>
 </header>
 
 <main>
@@ -329,7 +328,17 @@ Enter project information to begin.
 Code verification required: confirm occupancy classification,
 mixed occupancy provisions, allowable building height,
 area limitations and construction type under the applicable
-adopted code.
+adopted code. This worksheet does not determine compliance.
+</div>
+<h3>Code Review Checklist</h3>
+<div id="codeChecklist">
+ <label><input type="checkbox"> Occupancy group and specific use verified</label>
+ <label><input type="checkbox"> Accessory, nonseparated or separated mixed-use approach reviewed</label>
+ <label><input type="checkbox"> Construction type and required fire-resistance ratings verified</label>
+ <label><input type="checkbox"> Sprinkler and fire alarm requirements reviewed</label>
+ <label><input type="checkbox"> Allowable height, stories and area verified</label>
+ <label><input type="checkbox"> Fire separation distance and exterior openings reviewed</label>
+ <label><input type="checkbox"> Means of egress and accessibility reviewed</label>
 </div>
 </div>
 
@@ -348,7 +357,20 @@ adopted code.
 <input type="number" id="factor" min="0.01" step="0.01" placeholder="Enter verified factor">
 <label for="areaBasis">Area basis</label>
 <select id="areaBasis"><option>Net area</option><option>Gross area</option><option>Verify applicable code basis</option></select>
-<button type="button" onclick="calculateOccupancy()">Calculate Occupant Load</button>
+
+<h3>Diagram Geometry (illustrative)</h3>
+<p class="small-note">Enter dimensions and door information to update the schematic. These values do not replace a measured drawing.</p>
+<div class="input-grid">
+ <div><label for="roomWidth">Room width (feet)</label><input type="number" id="roomWidth" min="1" step="0.1" value="30"></div>
+ <div><label for="roomDepth">Room depth (feet)</label><input type="number" id="roomDepth" min="1" step="0.1" value="20"></div>
+ <div><label for="wallThickness">Wall thickness (inches)</label><input type="number" id="wallThickness" min="1" step="0.5" value="8"></div>
+ <div><label for="doorWidth">Door clear width (inches)</label><input type="number" id="doorWidth" min="1" step="0.5" value="36"></div>
+ <div><label for="doorWall">Door located on</label><select id="doorWall"><option value="bottom">Bottom wall</option><option value="top">Top wall</option><option value="left">Left wall</option><option value="right">Right wall</option></select></div>
+ <div><label for="doorPosition">Door position along wall (%)</label><input type="number" id="doorPosition" min="10" max="90" step="1" value="75"></div>
+ <div><label for="doorSwing">Door swing</label><select id="doorSwing"><option value="in">In-swing (schematic)</option><option value="out">Out-swing (schematic)</option></select></div>
+ <div><label for="travelDistance">Measured travel path (feet)</label><input type="number" id="travelDistance" min="0" step="0.1" placeholder="Enter measured path"></div>
+</div>
+<button type="button" onclick="calculateOccupancy()">Calculate Occupant Load & Update Diagram</button>
 <div class="result" id="occupancyResult" aria-live="polite">Your calculation will appear here.</div>
 </div>
 <div class="panel">
@@ -357,16 +379,15 @@ adopted code.
 <div class="diagram-shell">
  <div class="diagram-room" id="architecturalOccupancyPlan">
   <div class="diagram-room-title" id="diagramName">ROOM A</div>
-  <div class="diagram-wall" aria-hidden="true"></div>
-  <div class="diagram-people" id="occupantIcons" aria-label="Occupant symbols"></div>
-  <svg class="diagram-egress" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-   <path d="M50 48 L50 82 L88 82" fill="none" stroke="#facc15" stroke-width="1.5" stroke-dasharray="4 2" />
-   <path d="M83 77 L88 82 L83 87" fill="none" stroke="#facc15" stroke-width="1.5" />
+  <svg class="diagram-plan-svg" id="planSvg" viewBox="0 0 100 100" role="img" aria-label="Illustrative room plan with dimensions, door and conceptual egress route">
+   <rect class="wall" x="14" y="20" width="72" height="60" />
+   <path class="route" d="M50 49 L50 80 L86 80" />
+   <text x="50" y="13" text-anchor="middle">30'-0&quot;</text>
+   <text x="7" y="51" text-anchor="middle" transform="rotate(-90 7 51)">20'-0&quot;</text>
+   <text class="route-label" x="16" y="91">EGRESS ROUTE</text>
+   <text class="exit-label" x="75" y="95">EXIT</text>
   </svg>
-  <div class="diagram-exit-opening" aria-hidden="true"></div>
-  <div class="diagram-door-leaf" aria-hidden="true"></div>
-  <div class="diagram-route-label">EGRESS ROUTE</div>
-  <div class="diagram-exit-label">EXIT DOOR</div>
+  <div class="diagram-people" id="occupantIcons" aria-label="Occupant symbols"></div>
  </div>
  <div class="diagram-count" id="diagramOccupantCount">OCCUPANTS: 0</div>
  <p class="muted diagram-note">Update the room name and occupant load above, then calculate to refresh this diagram. Confirm actual room geometry, door location, door swing, exit access and travel path against the project drawings.</p>
@@ -477,10 +498,11 @@ Your worksheet will appear here.
 
 <div class="notice">
 Important: Determine allowable area, height and stories
-from the applicable code based on occupancy, construction
+from the applicable adopted code based on occupancy, construction
 type, frontage, sprinkler protection and other applicable
 provisions. This worksheet does not determine those limits.
 </div>
+<p class="small-note">Area of work is reported separately. Do not treat it as the total building area unless that matches the applicable code scope and measurement method.</p>
 </div>
 
 </section>
@@ -581,7 +603,7 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.2 | Phase 2 Prototype
+ARCH CODE ANALYZER | Version 0.3 | Phase 3 Prototype
 </footer>
 
 <script>
@@ -651,12 +673,11 @@ function loadProject(){
  document.getElementById(id).addEventListener('change',updateProject);
 });
 
-// OCCUPANCY CALCULATOR
+// OCCUPANCY CALCULATOR + DIMENSION-AWARE SCHEMATIC
 function calculateOccupancy(){
  const areaText=document.getElementById('roomArea').value;
  const factorText=document.getElementById('factor').value;
- const area=Number(areaText);
- const factor=Number(factorText);
+ const area=Number(areaText), factor=Number(factorText);
  const room=document.getElementById('roomName').value.trim()||'Unnamed Room';
  const basis=document.getElementById('areaBasis').value;
  const result=document.getElementById('occupancyResult');
@@ -664,39 +685,105 @@ function calculateOccupancy(){
   result.textContent='Enter a positive floor area and occupant load factor.';
   return;
  }
- const raw=area/factor;
- const people=Math.ceil(raw);
- const safeRoom=escapeHTML(room);
- const displayCount=Math.min(people,40);
+ const width=Number(document.getElementById('roomWidth').value);
+ const depth=Number(document.getElementById('roomDepth').value);
+ const wall=Number(document.getElementById('wallThickness').value);
+ const door=Number(document.getElementById('doorWidth').value);
+ const position=Number(document.getElementById('doorPosition').value);
+ const travelText=document.getElementById('travelDistance').value;
+ const travel=travelText===''?null:Number(travelText);
+ if(![width,depth,wall,door,position].every(Number.isFinite)||width<=0||depth<=0||wall<=0||door<=0||position<10||position>90||(travel!==null&&(!Number.isFinite(travel)||travel<0))){
+  result.textContent='Check the room dimensions, wall thickness, door width, door position and travel path values.';
+  return;
+ }
+ const raw=area/factor, people=Math.ceil(raw), displayCount=Math.min(people,40);
  document.getElementById('diagramName').textContent=room.toUpperCase();
  document.getElementById('diagramOccupantCount').textContent='OCCUPANTS: '+people;
  const icons=document.getElementById('occupantIcons');
  icons.innerHTML=Array.from({length:displayCount},()=>'<span aria-hidden="true">●</span>').join('');
  if(people>displayCount){
-  const note=document.createElement('span');
-  note.textContent='+'+(people-displayCount)+' more';
-  note.style.gridColumn='1 / -1';
-  note.style.fontSize='13px';
-  icons.appendChild(note);
+  const note=document.createElement('span'); note.textContent='+'+(people-displayCount)+' more';
+  note.style.gridColumn='1 / -1'; note.style.fontSize='13px'; icons.appendChild(note);
  }
+ drawOccupancyPlan({width,depth,wall,door,position,side:document.getElementById('doorWall').value,swing:document.getElementById('doorSwing').value,travel});
+ const safeRoom=escapeHTML(room);
  result.innerHTML='<strong>Calculated occupant load: '+people+' persons</strong>'+
-  '<br>Room: '+safeRoom+
-  '<br>Area: '+area.toLocaleString()+' SF'+
-  '<br>Area basis: '+escapeHTML(basis)+
-  '<br>Factor: '+factor+' SF/person'+
+  '<br>Room: '+safeRoom+'<br>Area: '+area.toLocaleString()+' SF'+
+  '<br>Area basis: '+escapeHTML(basis)+'<br>Factor: '+factor+' SF/person'+
   '<br>Calculation: '+area+' ÷ '+factor+' = '+raw.toFixed(4)+
-  '<br>Rounded up to: '+people+' persons'+
-  '<br><small>Verify the correct factor and area basis in the applicable code. Diagram symbols are illustrative and capped at 40 for readability.</small>';
+  '<br>Rounded up: '+people+' persons'+
+  '<hr><strong>Diagram inputs</strong>'+
+  '<br>Room dimensions: '+width+' ft × '+depth+' ft'+
+  '<br>Wall thickness: '+wall+' in (schematic line weight updated)'+
+  '<br>Door: '+door+' in, '+document.getElementById('doorWall').selectedOptions[0].text+
+  ', '+document.getElementById('doorSwing').selectedOptions[0].text+
+  '<br>Door position: '+position+'% along selected wall'+
+  (travel===null?'':'<br>Measured travel path entered: '+travel+' ft')+
+  '<br><small>Occupant dots are illustrative, capped at 40. Verify the occupant load factor, room dimensions, door clear width, swing, route and all code requirements against project documents and adopted code.</small>';
 }
+
+function drawOccupancyPlan(v){
+ const svg=document.getElementById('planSvg');
+ const x=18,y=22,w=64,h=55;
+ const side=v.side, p=v.position/100;
+ const gap=Math.min(18,Math.max(5,(side==='top'||side==='bottom'?v.door/Math.max(v.width,1)*w:v.door/Math.max(v.depth,1)*h)));
+ let cx,cy,wallPath,leaf,arc,route;
+ const swingSign=v.swing==='in'?1:-1;
+ if(side==='bottom'){
+  cx=x+w*p; cy=y+h; const a=cx-gap/2,b=cx+gap/2;
+  wallPath=`M${x} ${y} H${x+w} V${cy} M${x} ${y} V${cy} H${a} M${b} ${cy} H${x+w}`;
+  leaf=`M${a} ${cy} L${a} ${cy-swingSign*gap}`;
+  arc=`M${a} ${cy-swingSign*gap} A${gap} ${gap} 0 0 ${swingSign>0?1:0} ${b} ${cy}`;
+  route=`M50 49 L50 ${cy-3} L${cx} ${cy-3}`;
+ }else if(side==='top'){
+  cx=x+w*p; cy=y; const a=cx-gap/2,b=cx+gap/2;
+  wallPath=`M${x} ${y} H${a} M${b} ${y} H${x+w} V${y+h} H${x} Z`;
+  leaf=`M${a} ${cy} L${a} ${cy+swingSign*gap}`;
+  arc=`M${a} ${cy+swingSign*gap} A${gap} ${gap} 0 0 ${swingSign>0?0:1} ${b} ${cy}`;
+  route=`M50 49 L50 ${cy+3} L${cx} ${cy+3}`;
+ }else if(side==='left'){
+  cx=x; cy=y+h*p; const a=cy-gap/2,b=cy+gap/2;
+  wallPath=`M${x} ${y} H${x+w} V${y+h} H${x} V${b} M${x} ${a} V${y}`;
+  leaf=`M${cx} ${a} L${cx+swingSign*gap} ${a}`;
+  arc=`M${cx+swingSign*gap} ${a} A${gap} ${gap} 0 0 ${swingSign>0?1:0} ${cx} ${b}`;
+  route=`M50 49 L${x+3} 49 L${x+3} ${cy}`;
+ }else{
+  cx=x+w; cy=y+h*p; const a=cy-gap/2,b=cy+gap/2;
+  wallPath=`M${x} ${y} H${x+w} V${a} M${x+w} ${b} V${y+h} H${x} Z`;
+  leaf=`M${cx} ${a} L${cx-swingSign*gap} ${a}`;
+  arc=`M${cx-swingSign*gap} ${a} A${gap} ${gap} 0 0 ${swingSign>0?0:1} ${cx} ${b}`;
+  route=`M50 49 L${x+w-3} 49 L${x+w-3} ${cy}`;
+ }
+ const widthLabel=`${v.width.toFixed(1)}'`;
+ const depthLabel=`${v.depth.toFixed(1)}'`;
+ const wallStroke=Math.max(1,Math.min(4,v.wall/3));
+ svg.innerHTML=`<path class="wall" d="${wallPath}" fill="none" style="stroke-width:${wallStroke}"/>
+ <path class="door" d="${leaf} ${arc}"/>
+ <path class="route" d="${route}"/>
+ <path class="dim" d="M${x} 14 V18 M${x+w} 14 V18 M${x} 16 H${x+w}"/>
+ <text x="50" y="12" text-anchor="middle">${widthLabel}</text>
+ <path class="dim" d="M10 ${y} H14 M10 ${y+h} H14 M12 ${y} V${y+h}"/>
+ <text x="7" y="51" text-anchor="middle" transform="rotate(-90 7 51)">${depthLabel}</text>
+ <text class="route-label" x="18" y="91">CONCEPTUAL EGRESS PATH</text>
+ <text class="exit-label" x="${side==='left'?18:side==='right'?73:cx-7}" y="${side==='top'?19:side==='bottom'?91:cy-3}">EXIT</text>`;
+}
+
+// Refresh diagram after geometry controls change if a valid occupant calculation exists.
+['roomWidth','roomDepth','wallThickness','doorWidth','doorWall','doorPosition','doorSwing','travelDistance'].forEach(id=>{
+ document.getElementById(id).addEventListener('change',()=>{
+  if(document.getElementById('roomArea').value&&document.getElementById('factor').value) calculateOccupancy();
+ });
+});
 
 // EGRESS CALCULATOR
 function calculateEgress(){
- const people=Number(document.getElementById('egressPeople').value);
- const width=Number(document.getElementById('exitWidth').value);
- const factor=Number(document.getElementById('widthFactor').value);
+ const peopleText=document.getElementById('egressPeople').value;
+ const widthText=document.getElementById('exitWidth').value;
+ const factorText=document.getElementById('widthFactor').value;
+ const people=Number(peopleText), width=Number(widthText), factor=Number(factorText);
  const result=document.getElementById('egressResult');
 
- if(people<=0||width<=0||factor<=0||
+ if(peopleText===''||widthText===''||factorText===''||people<=0||width<=0||factor<=0||
  !Number.isFinite(people)||!Number.isFinite(width)||!Number.isFinite(factor)){
   result.textContent='Enter positive values in all three fields.';
   return;
