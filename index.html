@@ -360,7 +360,13 @@ Your calculation will appear here.
 <div style="background:#101827;border:2px solid #8db9ff;border-radius:10px;padding:20px;text-align:center">
 <h3 id="diagramName">ROOM A</h3>
 <div style="border:2px solid #aab8ca;padding:35px 8px;margin:15px 0">
-<div style="font-size:25px">👤　👤　👤　👤</div>
+<<div id="occupantIcons"
+     style="display:flex;
+     flex-wrap:wrap;
+     justify-content:center;
+     gap:12px;
+     font-size:25px;">
+</div>
 <p class="muted">Illustrative occupant distribution</p>
 </div>
 <p style="color:#8db9ff">↓ EXIT / EGRESS PATH</p>
@@ -670,7 +676,11 @@ function calculateOccupancy(){
 
  const people=Math.ceil(area/factor);
  const raw=area/factor;
-
+document.getElementById('occupantIcons').innerHTML =
+    Array.from(
+        { length: people },
+        () => '<span>👤</span>'
+    ).join('');
  result.innerHTML=
  '<strong>Calculated occupant load: '+people+' persons</strong>'+
  '<br>Room: '+room+
