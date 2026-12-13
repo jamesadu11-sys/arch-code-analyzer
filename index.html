@@ -353,26 +353,152 @@ Your calculation will appear here.
 </div>
 </div>
 
+
 <div class="panel">
-<h2>Occupancy Analysis Diagram</h2>
-<p class="muted">Illustrative space distribution.</p>
+  <h2>Occupancy Analysis Diagram</h2>
+  <p class="muted">Illustrative room layout, occupant distribution and exit access.</p>
 
+  <div style="background:#101827;border:2px solid #34445c;border-radius:18px;padding:18px;">
 
-<div style="background:#101827;border:2px solid #8db9ff;border-radius:18px;padding:24px;margin-top:20px;">
-  <h3 id="diagramName" style="text-align:center;color:#8db9ff;">ROOM A</h3>
+    <h3 id="diagramName" style="text-align:center;color:#8db9ff;">
+      ROOM A
+    </h3>
 
-  <div style="position:relative;border:2px solid #aab8ca;padding:20px;min-height:280px;">
-    <div id="occupantIcons" style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;font-size:25px;padding-top:35px;"></div>
+    
+<div id="architecturalOccupancyPlan"
+     style="position:relative;
+     width:100%;
+     max-width:700px;
+     aspect-ratio:1.15;
+     margin:20px auto;
+     background:#101827;
+     border:2px solid #475569;
+     border-radius:8px;
+     overflow:hidden;">
 
-    <div style="position:absolute;bottom:12px;right:12px;color:#8db9ff;">EXIT DOOR</div>
-
-    <div style="position:absolute;bottom:40px;left:15px;color:#8db9ff;">EGRESS PATH</div>
+  <!-- ROOM NAME -->
+  <div style="position:absolute;
+       top:5%;left:0;width:100%;
+       text-align:center;
+       color:#93c5fd;
+       font-size:20px;
+       font-weight:bold;">
+    FLOOR PLAN - ROOM A
   </div>
 
-  <p class="muted" style="text-align:center;margin-top:15px;">
-    Illustrative occupant distribution and exit arrangement.
-  </p>
+  <!-- ARCHITECTURAL WALLS -->
+  <div style="position:absolute;
+       left:9%;right:9%;
+       top:16%;bottom:18%;
+       border:12px solid #cbd5e1;
+       background:#172438;">
+
+    <!-- OCCUPANTS -->
+    <div id="occupantIcons"
+         style="position:absolute;
+         top:25%;left:10%;right:10%;
+         display:grid;
+         grid-template-columns:repeat(5,1fr);
+         gap:12px;
+         justify-items:center;
+         color:#93c5fd;
+         font-size:27px;">
+    </div>
+
+    <!-- EGRESS PATH -->
+    <svg style="position:absolute;
+         inset:0;width:100%;height:100%;
+         pointer-events:none;"
+         viewBox="0 0 100 100"
+         preserveAspectRatio="none">
+      <path d="M50 43 L50 78 L88 78"
+            fill="none"
+            stroke="#facc15"
+            stroke-width="1.5"
+            stroke-dasharray="4 2"/>
+      <path d="M84 73 L88 78 L84 83"
+            fill="none"
+            stroke="#facc15"
+            stroke-width="1.5"/>
+    </svg>
+
+    <!-- EXIT DOOR OPENING -->
+    <div style="position:absolute;
+         right:20px;bottom:-12px;
+         width:75px;height:15px;
+         background:#172438;">
+    </div>
+
+    <!-- DOOR LEAF -->
+    <div style="position:absolute;
+         right:20px;bottom:0;
+         width:65px;height:5px;
+         background:#f8fafc;
+         transform-origin:right center;
+         transform:rotate(-90deg);">
+    </div>
+
+    <!-- DOOR SWING ARC -->
+    <div style="position:absolute;
+         right:20px;bottom:0;
+         width:65px;height:65px;
+         border:2px dashed #93c5fd;
+         border-left:0;
+         border-bottom:0;
+         border-radius:0 100% 0 0;">
+    </div>
+
+    <!-- EGRESS LABEL -->
+    <div style="position:absolute;
+         bottom:8%;left:8%;
+         color:#facc15;
+         font-size:13px;
+         font-weight:bold;">
+      EGRESS ROUTE
+    </div>
+
+  </div>
+
+  <!-- EXIT LABEL -->
+  <div style="position:absolute;
+       bottom:5%;right:8%;
+       color:#93c5fd;
+       font-weight:bold;
+       font-size:14px;">
+    EXIT DOOR
+  </div>
+
 </div>
+ #aab8ca;border-radius:3px;min-height:390px;padding:20px;">
+
+      <div id="diagramOccupantCount"
+     style="text-align:center;color:#8db9ff;font-weight:bold;margin:15px;">
+    OCCUPANTS: 0
+</div>
+
+      <div id="occupantCons"
+           style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px;justify-items:center;align-items:center;padding:30px 5px;">
+      </div>
+
+      <div style="position:absolute;bottom:75px;left:12px;right:90px;color:#8db9ff;text-align:center;border-bottom:3px dashed #8db9ff;padding-bottom:8px;">
+        EGRESS PATH →
+      </div>
+
+      <div style="position:absolute;bottom:8px;right:0;background:#101827;padding:8px;color:#8db9ff;font-weight:bold;">
+        EXIT DOOR
+      </div>
+
+    </div>
+
+    <p class="muted" style="text-align:center;margin-top:18px;">
+      Illustrative occupant distribution and exit arrangement.
+      Verify actual room geometry, door locations and egress paths
+      against the architectural floor plan.
+    </p>
+
+  </div>
+</div>
+
  </div>
 
 
@@ -673,7 +799,10 @@ function calculateOccupancy(){
  }
 
  const people=Math.ceil(area/factor);
- const raw=area/factor;
+ const raw=area/factor;document.getElementById('diagramName').textContent = room;
+
+document.getElementById('diagramOccupantCount').textContent =
+  'OCCUPANTS: ' + people;
 
 document.getElementById('occupantIcons').innerHTML =
   Array.from(
