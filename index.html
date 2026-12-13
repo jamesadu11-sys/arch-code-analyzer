@@ -1479,9 +1479,23 @@ async function phase9RenderPage(){
  const page=await phase9PdfDocument.getPage(pageNum),base=page.getViewport({scale:1}),panelWidth=document.getElementById("phase9MarkupPanel").clientWidth||900,maxWidth=Math.max(320,Math.min(1100,panelWidth-48)),scale=maxWidth/base.width;
  const viewport=page.getViewport({scale:Math.max(.35,scale)}),canvas=document.getElementById("phase9PdfCanvas"),overlay=document.getElementById("phase9OverlayCanvas"),ctx=canvas.getContext("2d");
  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);overlay.width=canvas.width;overlay.height=canvas.height;
- canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";overlay.style.width=viewport.width+"px";overlay.style.height=viewport.height+"px";
- phase9Viewport=viewport;document.getElementById("phase9CanvasStage").style.display="block";
- await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
+ // Keep the selection layer locked to the PDF canvas's ACTUAL displayed size.
+ // Responsive max-width can shrink the visible PDF canvas; using the original
+ // viewport dimensions for the overlay makes drag coordinates cover the wrong area.
+ canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";
+ canvas.style.maxWidth="100%";canvas.style.display="block";
+ const stage=document.getElementById("phase9CanvasStage");
+ stage.style.display="block";
+ const displayRect=canvas.getBoundingClientRect();
+ overlay.style.width=displayRect.width+"px";
+ overlay.style.height=displayRect.height+"px";
+ overlay.style.maxWidth="none";
+ overlay.style.left="0px";overlay.style.top="0px";
+ phase9Viewport=viewport;
+ await page.render({canvasContext:ctx,viewport}).promise;
+ const finalRect=canvas.getBoundingClientRect();
+ overlay.style.width=finalRect.width+"px";overlay.style.height=finalRect.height+"px";
+ phase9DrawOverlay(pageNum);
 
  overlay.onclick=function(ev){
   if(phase11RedactionMode || !phase9PlacementActive)return;
@@ -1532,7 +1546,7 @@ async function phase9RenderPage(){
   }
   phase11Redactions[pageNum]=[{x,y,w,h}];phase11RedactionMode=false;
   overlay.style.cursor="default";phase9DrawOverlay(pageNum);phase11UpdateStatus();
-  document.getElementById("phase11Status").textContent="Selection saved on page "+pageNum+". Check the black rectangle covers the entire title block. Repeat on every page.";
+  document.getElementById("phase11Status").textContent="Selection saved on page "+pageNum+". Check that ONLY the title block is black and the drawing area remains visible. If the selection is wrong, clear it and try again.";
   try{overlay.releasePointerCapture(ev.pointerId);}catch(e){}
  };
  overlay.onpointercancel=function(){
