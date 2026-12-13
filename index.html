@@ -657,6 +657,8 @@ Your detail notes will appear here.
 <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
 <div class="result" id="pdfStatus">No drawing uploaded yet.</div>
 <div id="pdfPages" class="grid" style="margin-top:12px"></div>
+<div class="result" id="phase7IndexSummary" style="margin-top:12px">Phase 7: the complete drawing index will appear here after all PDF pages are processed.</div>
+<div id="phase7PageIndex" class="grid" style="margin-top:12px"></div>
 <div id="pdfPreviewWrap" style="display:none;margin-top:14px">
 <label>PDF preview</label>
 <iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
@@ -716,7 +718,7 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.4 | Phase 6 Prototype
+ARCH CODE ANALYZER | Version 0.5 | Phase 7 Prototype
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1115,47 +1117,76 @@ let uploadedPdfText = "";
 let uploadedPdfName = "";
 let uploadedPdfUrl = "";
 let latestPdfReview = "";
+let phase7PageRecords = [];
+let phase7DocumentPageCount = 0;
 
+function phase7ClassifyPage(text){
+ const t=(text||"").toLowerCase();
+ const rules=[
+  {name:"Cover / title sheet",terms:["cover sheet","title sheet","project information","architects","engineers","drawing list","list of drawings","sheet index"]},
+  {name:"Floor plan",terms:["floor plan","architectural plan","first floor plan","second floor plan","ground floor plan","basement plan"]},
+  {name:"Life-safety / egress plan",terms:["life safety plan","life-safety plan","egress plan","means of egress","exit access","occupant load"]},
+  {name:"Reflected ceiling plan",terms:["reflected ceiling plan","ceiling plan","rcp"]},
+  {name:"Building section",terms:["building section","wall section","section detail"]},
+  {name:"Elevation",terms:["exterior elevation","interior elevation","building elevation"]},
+  {name:"Door / window schedule",terms:["door schedule","window schedule","door and frame","hardware schedule"]},
+  {name:"Specifications / notes",terms:["technical specifications","general requirements","product data","execution","submittals","air barrier","masonry"]},
+  {name:"Structural drawing",terms:["structural plan","foundation plan","framing plan","structural notes"]}
+ ];
+ const scored=rules.map(r=>({name:r.name,hits:r.terms.filter(k=>t.includes(k)),score:r.terms.filter(k=>t.includes(k)).length}));
+ scored.sort((a,b)=>b.score-a.score);
+ const top=scored[0], second=scored[1];
+ if(!top || top.score===0)return {type:"Unclassified",confidence:"Low",score:0,reason:"No strong drawing-type keywords found."};
+ const confidence=top.score>=3 && top.score>second.score?"High":top.score>second.score?"Medium":"Low";
+ return {type:top.name,confidence,score:top.score,reason:"Matched: "+top.hits.slice(0,4).join(", ")};
+}
+function phase7FindSheetCandidates(text){
+ const lines=(text||"").split(/\n/).map(x=>x.trim()).filter(Boolean),found=[];
+ const patterns=[/\b([A-Z]{1,3}\s*[-–]\s*\d{2,4}[A-Z]?)\b/g,/\b([A-Z]{1,3}\d{2,4}[A-Z]?)\b/g,/\b(S\d{1,3}|M\d{1,3}|E\d{1,3}|P\d{1,3}|FP\d{1,3}|LS\d{1,3})\b/g];
+ for(const line of lines)for(const pattern of patterns){pattern.lastIndex=0;let m;while((m=pattern.exec(line))!==null){const value=m[1].replace(/\s+/g,"");if(!found.some(x=>x.value===value))found.push({value,line:line.slice(0,140)});}}
+ return found.slice(0,8);
+}
+function phase7PageTitle(text){
+ const lines=(text||"").split(/\n/).map(x=>x.trim()).filter(x=>x.length>4);
+ const useful=lines.filter(x=>!/^page\s+\d+/i.test(x)&&!/www\.|phone|fax|copyright/i.test(x));
+ return (useful.find(x=>/plan|elevation|section|schedule|detail|drawing|architectural|life safety/i.test(x))||useful[0]||"No searchable text detected").slice(0,115);
+}
+function phase7RenderIndex(){
+ const summary=document.getElementById("phase7IndexSummary"),holder=document.getElementById("phase7PageIndex");
+ if(!summary||!holder)return;
+ const possible=phase7PageRecords.filter(p=>!["Cover / title sheet","Specifications / notes","Unclassified"].includes(p.classification.type));
+ const scanned=phase7PageRecords.filter(p=>!p.text.trim());
+ summary.innerHTML="<strong>PHASE 7 — FULL DOCUMENT INDEX</strong><br>"+phase7DocumentPageCount+" pages reviewed · "+possible.length+" possible drawing pages · "+scanned.length+" pages with no selectable text.<br><span class='muted'>These are text-based candidates only. Verify sheet numbers and drawing types against the PDF pages.</span>";
+ holder.innerHTML=phase7PageRecords.map(p=>'<div class="result"><strong>Page '+p.page+'</strong> — '+escapeHTML(p.classification.type)+' <span class="small-note">('+p.classification.confidence+' confidence)</span><br>Sheet candidate(s): '+(p.sheetCandidates.length?p.sheetCandidates.map(x=>escapeHTML(x.value)).join(", "):"None found")+'<br><span class="muted">'+escapeHTML(p.title)+'</span><br><small>'+escapeHTML(p.classification.reason)+'</small></div>').join("");
+}
 async function handleDrawingUpload(event){
- const file = event.target.files && event.target.files[0];
- if(!file) return;
- if(file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")){
-  document.getElementById("pdfStatus").textContent = "Please choose a PDF file.";
-  return;
- }
- uploadedPdfName = file.name;
- uploadedPdfText = "";
- document.getElementById("pdfStatus").textContent = "Loading PDF and extracting selectable text...";
- if(uploadedPdfUrl) URL.revokeObjectURL(uploadedPdfUrl);
- uploadedPdfUrl = URL.createObjectURL(file);
- document.getElementById("pdfPreview").src = uploadedPdfUrl;
- document.getElementById("pdfPreviewWrap").style.display = "block";
- document.getElementById("pdfPages").innerHTML = "";
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
+ uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
+ document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
+ if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
+ uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
+ document.getElementById("pdfPages").innerHTML="";document.getElementById("phase7PageIndex").innerHTML="";
  try{
-  if(!window.pdfjsLib) throw new Error("PDF reading library did not load. Check your internet connection and refresh the page.");
-  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const bytes = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({data:bytes}).promise;
-  let pageSummaries = [];
-  for(let pageNo=1; pageNo<=pdf.numPages; pageNo++){
-   const page = await pdf.getPage(pageNo);
-   const content = await page.getTextContent();
-   const text = content.items.map(item=>item.str).filter(Boolean).join(" ");
-   uploadedPdfText += "\n\n--- PAGE " + pageNo + " ---\n" + text;
-   pageSummaries.push("Page " + pageNo + ": " + (text.trim() ? text.trim().slice(0,180) : "[No selectable text detected; may be a scanned image]"));
+  if(!window.pdfjsLib)throw new Error("PDF reading library did not load. Check your internet connection and refresh.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const bytes=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise;phase7DocumentPageCount=pdf.numPages;
+  const pageSummaries=[];
+  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+   const page=await pdf.getPage(pageNo),content=await page.getTextContent();
+   const text=content.items.map(item=>item.str).filter(Boolean).join(" ");
+   uploadedPdfText+="\n\n--- PAGE "+pageNo+" ---\n"+text;
+   phase7PageRecords.push({page:pageNo,text,classification:phase7ClassifyPage(text),sheetCandidates:phase7FindSheetCandidates(text),title:phase7PageTitle(text)});
+   pageSummaries.push("Page "+pageNo+": "+(text.trim()?text.trim().slice(0,180):"[No selectable text detected; may be scanned]"));
   }
-  document.getElementById("pdfStatus").textContent = file.name + " | " + pdf.numPages + " page(s) | " + uploadedPdfText.length + " extracted characters.";
-  document.getElementById("pdfPages").innerHTML = pageSummaries.map((p,i)=>'<div class="result"><strong>'+escapeHTML(p.split(":")[0])+'</strong><br>'+escapeHTML(p.slice(p.indexOf(":")+1))+'</div>').join("");
-  document.getElementById("detDimensions").value = uploadedPdfText.slice(0,18000);
-  const sheetMatch = uploadedPdfText.match(/\b([A-Z]{1,3}[- ]?\d{2,4}[A-Z]?)\b/);
-  if(sheetMatch && !document.getElementById("detSheet").value) document.getElementById("detSheet").value = sheetMatch[1];
-  const typeText = uploadedPdfText.toLowerCase();
-  if(typeText.includes("life safety") || typeText.includes("egress plan")) document.getElementById("detType").value = "Life-safety plan";
-  else if(typeText.includes("floor plan")) document.getElementById("detType").value = "Floor plan";
-  document.getElementById("pdfReviewResult").textContent = "PDF loaded. Review the extracted text and confirm the drawing information before generating a report.";
- }catch(err){
-  document.getElementById("pdfStatus").textContent = "Could not read this PDF: " + err.message + ". Scanned PDFs may require OCR in a future backend-enabled version.";
- }
+  document.getElementById("pdfStatus").textContent=file.name+" | "+pdf.numPages+" page(s) reviewed | "+uploadedPdfText.length+" extracted characters.";
+  document.getElementById("pdfPages").innerHTML=pageSummaries.map(p=>'<div class="result">'+escapeHTML(p)+'</div>').join("");
+  phase7RenderIndex();
+  // Do not auto-fill sheet or drawing type from a document-wide first match.
+  document.getElementById("detSheet").value="";document.getElementById("detType").value="";
+  document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
+  document.getElementById("pdfReviewResult").textContent="All "+pdf.numPages+" pages have been indexed. Review the page-by-page candidates and confirm the correct drawing sheet before generating a report.";
+ }catch(err){document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";}
 }
 
 function runPreliminaryPdfReview(){
@@ -1171,6 +1202,9 @@ function runPreliminaryPdfReview(){
  if(!document.getElementById("detRooms").value.trim()) flags.push("Room names and boundaries need manual confirmation.");
  if(!document.getElementById("detEgress").value.trim()) flags.push("Doors, stairs, exits, and egress paths need manual confirmation.");
  if(!dimensions) flags.push("No selectable PDF text was extracted. The PDF may be scanned or image-only.");
+ if(phase7PageRecords.length && !phase7PageRecords.some(p=>p.classification.type==="Floor plan" || p.classification.type==="Life-safety / egress plan")) flags.push("No floor plan or life-safety sheet was identified from searchable text. Check the page index and PDF images.");
+ if(phase7PageRecords.some(p=>!p.text.trim())) flags.push("One or more pages have no selectable text; OCR or visual review may be required.");
+ if(sheet==="Not identified") flags.push("No drawing sheet number has been manually confirmed. Do not treat a project or cover-page identifier as a sheet number.");
  const report = [
  "ARCH CODE ANALYZER — PRELIMINARY PDF REVIEW",
  "Drawing file: " + (uploadedPdfName || "No PDF uploaded"),
@@ -1187,6 +1221,9 @@ function runPreliminaryPdfReview(){
  "",
  "REVIEW FLAGS",
  flags.length ? flags.map(x=>"• "+x).join("\n") : "• No missing confirmation fields detected by this basic checklist. This does not establish code compliance.",
+ "",
+ "FULL DOCUMENT PAGE INDEX (candidate classifications; verify each page)",
+ ...phase7PageRecords.map(p=>"Page "+p.page+" | "+p.classification.type+" | "+p.classification.confidence+" confidence | Sheet candidates: "+(p.sheetCandidates.map(x=>x.value).join(", ")||"none")+" | "+p.title),
  "",
  "EXTRACTED DRAWING TEXT (preview)",
  dimensions.slice(0,5000),
