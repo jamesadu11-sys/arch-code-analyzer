@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 6</title>
+<title>ARCH CODE ANALYZER - Phase 8</title>
 
 <style>
 *{box-sizing:border-box}
@@ -157,7 +157,7 @@ footer{
 <header>
 <h1>ARCH CODE ANALYZER</h1>
 <p>Architectural Code Analysis & Construction Detail Platform</p>
-<strong>Professional Study Workspace | Phase 5</strong>
+<strong>Architectural Document QC Workspace | Phase 8</strong>
 </header>
 
 <main>
@@ -652,7 +652,7 @@ Your detail notes will appear here.
 <section id="pdfreview" class="section">
 <div class="panel">
 <h2>PDF Drawing Review + AI Assistant</h2>
-<p class="muted">Upload a PDF drawing set, inspect the pages, extract searchable drawing text, review detected information, and prepare an AI-assisted report.</p>
+<p class="muted">Upload a complete architectural construction document set for spelling review, architectural quality control, cross-reference checking, and detail research assistance.</p>
 <label for="drawingPdf">Upload architectural PDF</label>
 <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
 <div class="result" id="pdfStatus">No drawing uploaded yet.</div>
@@ -663,6 +663,23 @@ Your detail notes will appear here.
 <label>PDF preview</label>
 <iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
 </div>
+</div>
+
+<div class="panel" id="phase8QcPanel">
+<h2>Phase 8 / Construction Document Quality Control</h2>
+<p class="muted">Review the uploaded construction set for text-quality issues, drawing coordination candidates, cross-reference candidates, and detail-review needs. Automated findings are suggestions for architect verification, not approved corrections.</p>
+<div class="grid">
+<div class="result"><strong>01 / Text & spelling review</strong><br><span class="muted">Find likely misspellings, repeated words, inconsistent terms, and suspicious text fragments.</span></div>
+<div class="result"><strong>02 / Cross-reference review</strong><br><span class="muted">Compare detected sheet/detail references with the uploaded drawing index and sheet candidates.</span></div>
+<div class="result"><strong>03 / Architectural QC prompts</strong><br><span class="muted">Flag items that deserve a coordination check across plans, elevations, sections, schedules, and details.</span></div>
+<div class="result"><strong>04 / Detail research requests</strong><br><span class="muted">Prepare a detail-specific research brief for manufacturer literature, technical references, and applicable code sources.</span></div>
+</div>
+<button onclick="phase8RunLocalQc()">Run document QC screening</button>
+<button class="secondary" onclick="phase8CopyQcReport()">Copy QC findings</button>
+<div class="result" id="phase8QcSummary">Upload a PDF first, then run the preliminary QC screening.</div>
+<div id="phase8QcFindings" style="margin-top:12px"></div>
+<label for="phase8ReviewFocus">Additional review focus</label>
+<textarea id="phase8ReviewFocus" placeholder="Example: Check door schedule against floor plans, verify wall-type references, review roof edge details, and identify inconsistent room names."></textarea>
 </div>
 
 <div class="panel">
@@ -691,7 +708,7 @@ Your detail notes will appear here.
 <label for="aiEndpoint">Your secure backend URL (when configured)</label>
 <input id="aiEndpoint" type="url" placeholder="https://your-secure-backend.example/analyze">
 <label for="aiInstructions">Additional review instructions</label>
-<textarea id="aiInstructions" placeholder="Example: Review occupant load, exit access travel distance, common path, door clear width, and applicable NYC/NJ code references. Identify missing information."></textarea>
+<textarea id="aiInstructions" placeholder="Review the complete construction set: spelling and drafting consistency; architectural quality control; sheet/detail cross-references; room, door, and window tag coordination; plan/section/elevation/detail consistency; missing or conflicting information; and detail research with traceable official code or manufacturer references."></textarea>
 <button onclick="requestAiDrawingReview()">Send Confirmed Information for AI Review</button>
 <div class="result" id="aiReviewResult">AI connection not configured. Local PDF text extraction and preliminary review can still be used.</div>
 </div>
@@ -718,7 +735,7 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.5 | Phase 7 Prototype
+ARCH CODE ANALYZER | Version 0.8 | Phase 8 QC Prototype
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1249,38 +1266,117 @@ function copyPdfReview(){
 }
 
 async function requestAiDrawingReview(){
- const endpoint = document.getElementById("aiEndpoint").value.trim();
- const output = document.getElementById("aiReviewResult");
- if(!uploadedPdfName){ output.textContent = "Upload a PDF first."; return; }
- if(!latestPdfReview) runPreliminaryPdfReview();
- if(!endpoint){ output.textContent = "The PDF workflow is ready, but AI is not connected yet. Add a secure backend URL after deploying the backend. Do not enter an API key here."; return; }
+ const endpoint=document.getElementById("aiEndpoint").value.trim();
+ const result=document.getElementById("aiReviewResult");
+ if(!endpoint){result.textContent="Enter the HTTPS URL of your secure AI backend first. Do not put an AI provider API key in this website.";return;}
+ if(!/^https:\/\//i.test(endpoint)){result.textContent="For security, the backend address must begin with https://.";return;}
+ if(!uploadedPdfText.trim()){result.textContent="Upload a PDF construction document set first.";return;}
+ const payload={
+  task:"architectural_construction_document_quality_control",
+  project:document.getElementById("detProject").value.trim(),
+  uploadedFileName:uploadedPdfName,
+  pageCount:phase7DocumentPageCount,
+  extractedDocumentText:uploadedPdfText,
+  pageIndex:phase7PageRecords.map(p=>({page:p.page,classification:p.classification.type,confidence:p.classification.confidence,title:p.title,sheetCandidates:p.sheetCandidates.map(x=>x.value)})),
+  confirmedDrawingInformation:{
+   sheetNumber:document.getElementById("detSheet").value,
+   drawingType:document.getElementById("detType").value,
+   scale:document.getElementById("detScale").value,
+   rooms:document.getElementById("detRooms").value,
+   egress:document.getElementById("detEgress").value,
+   dimensionsAndNotes:document.getElementById("detDimensions").value
+  },
+  reviewFocus:document.getElementById("phase8ReviewFocus")?.value||"",
+  instructions:document.getElementById("aiInstructions").value,
+  requiredReviewCategories:[
+   "spelling_grammar_and_drafting_consistency",
+   "architectural_quality_control",
+   "sheet_and_detail_cross_reference_validation",
+   "plan_section_elevation_schedule_coordination",
+   "missing_conflicting_or_ambiguous_information",
+   "construction_detail_review_and_research"
+  ],
+  outputRequirements:{
+   findings:[ "category","severity","sheet","page","location_or_text_excerpt","issue","why_it_matters","suggested_action","confidence","source_references" ],
+   distinguishObservedFactsFromInferences:true,
+   doNotInventSheetNumbersOrCodeRequirements:true,
+   citeTraceableOfficialCodeAndManufacturerSources:true,
+   requireArchitectConfirmation:true
+  }
+ };
+ result.textContent="Sending the extracted drawing information to your secure backend...";
  try{
-  new URL(endpoint);
- }catch(e){ output.textContent = "Enter a valid HTTPS backend URL."; return; }
- if(!endpoint.startsWith("https://")){ output.textContent = "For security, the AI backend URL must use HTTPS."; return; }
- output.textContent = "Sending confirmed drawing information to the secure backend...";
- try{
-  const response = await fetch(endpoint,{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    fileName:uploadedPdfName,
-    extractedText:uploadedPdfText.slice(0,60000),
-    confirmed:{project:document.getElementById("detProject").value,sheet:document.getElementById("detSheet").value,drawingType:document.getElementById("detType").value,scale:document.getElementById("detScale").value,rooms:document.getElementById("detRooms").value,egress:document.getElementById("detEgress").value,dimensions:document.getElementById("detDimensions").value},
-    instructions:document.getElementById("aiInstructions").value,
-    preliminaryReview:latestPdfReview
-   })
-  });
-  if(!response.ok) throw new Error("Backend returned HTTP " + response.status);
-  const data = await response.json();
-  output.textContent = typeof data.report === "string" ? data.report : JSON.stringify(data,null,2);
- }catch(err){
-  output.textContent = "AI request failed: " + err.message + ". Confirm the backend is deployed, accepts this request format, and allows this website through CORS.";
- }
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||"Backend returned HTTP "+response.status);
+  result.innerHTML="<strong>AI review response received.</strong><br><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"+escapeHTML(JSON.stringify(data,null,2))+"</pre>";
+ }catch(error){result.textContent="AI review could not be completed: "+error.message+". Confirm that your backend is deployed, accepts this request, and allows this website through its CORS settings.";}
 }
 
-loadProject();
 
+
+// PHASE 8 — LOCAL DOCUMENT QC SCREENING (heuristic candidates; not a full AI review)
+let phase8LatestQcText = "";
+function phase8RunLocalQc(){
+ const summary=document.getElementById("phase8QcSummary");
+ const holder=document.getElementById("phase8QcFindings");
+ if(!uploadedPdfText.trim()){summary.textContent="Upload a PDF construction document set first.";return;}
+ const findings=[];
+ const pages=phase7PageRecords||[];
+ const allText=pages.map(p=>p.text||"").join("\n");
+ const indexPage=pages.find(p=>/list of drawings|drawing index|sheet index/i.test(p.text||""));
+ const indexText=indexPage?indexPage.text:"";
+ const knownSheets=new Set();
+ (indexText.match(/\b[A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?\b/g)||[]).forEach(x=>knownSheets.add(x.replace(/\s+/g,"").replace("–","-")));
+ // Obvious text anomalies and repeated words; intentionally conservative.
+ const typoPatterns=[
+  {re:/\b(teh|thier|recieve|seperate|occured|wich|adn|tbe)\b/gi,label:"Possible spelling error"},
+  {re:/\b([A-Za-z]{2,})\s+\1\b/gi,label:"Repeated word"},
+  {re:/\bTYP\.\s*TYP\b/gi,label:"Repeated drafting abbreviation"}
+ ];
+ pages.forEach(p=>{
+  const text=p.text||"";
+  typoPatterns.forEach(rule=>{
+   rule.re.lastIndex=0;let m,count=0;
+   while((m=rule.re.exec(text))!==null&&count<8){
+    findings.push({category:"Text / spelling",severity:"Review",sheet:p.sheetCandidates?.[0]?.value||"Not confirmed",page:p.page,issue:rule.label+": “"+m[0]+"”",excerpt:text.slice(Math.max(0,m.index-65),Math.min(text.length,m.index+100)).replace(/\s+/g," ")});
+    count++;
+   }
+  });
+ });
+ // Extract references that look like sheet/detail identifiers and compare only against index candidates.
+ const refPattern=/\b(?:SEE|REFER(?:ENCE)?\s+TO|SIM(?:ILAR)?\s+TO|TYP(?:ICAL)?\s+PER|DETAIL\s+)?([A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?)\b/gi;
+ let m,refCount=0;
+ while((m=refPattern.exec(allText))!==null&&refCount<250){
+  const raw=m[1],normalized=raw.replace(/\s+/g,"").replace("–","-");
+  if(knownSheets.size && !Array.from(knownSheets).some(x=>x.replace("–","-")===normalized)){
+   findings.push({category:"Cross-reference candidate",severity:"Verify",sheet:"Page "+(allText.slice(0,m.index).match(/--- PAGE (\d+) ---/g)||[]).length, page:"See excerpt",issue:"Reference "+normalized+" was not found in the detected drawing-index text.",excerpt:allText.slice(Math.max(0,m.index-75),Math.min(allText.length,m.index+100)).replace(/\s+/g," ")});
+   refCount++;
+  }
+ }
+ // Broad coordination prompts based on sheet content, not assertions of errors.
+ const checks=[
+  {terms:["door schedule","door number","door mark"],title:"Door schedule coordination",desc:"Compare every door tag, size, rating, hardware set, and location between plans, schedules, and details."},
+  {terms:["window schedule","window type","window mark"],title:"Window schedule coordination",desc:"Compare window tags, sizes, types, glazing, and locations between plans, elevations, and schedules."},
+  {terms:["wall type","partition type","wall schedule"],title:"Wall-type coordination",desc:"Check wall-type tags against plans, wall sections, head/base details, and rated-assembly notes."},
+  {terms:["roof plan","roof detail","parapet","gravel stop"],title:"Roof and edge-detail coordination",desc:"Compare roof plan callouts with parapet, coping, gravel-stop, flashing, drainage, and termination details."},
+  {terms:["room name","room number","room schedule"],title:"Room-name and room-number coordination",desc:"Compare room names and numbers across floor plans, finish schedules, door schedules, and life-safety plans."},
+  {terms:["section","elevation","detail"],title:"Plan/section/elevation/detail coordination",desc:"Verify each callout resolves to the intended drawing and that referenced conditions agree."}
+ ];
+ checks.forEach(c=>{
+  if(c.terms.some(t=>allText.toLowerCase().includes(t))){
+   findings.push({category:"Architectural QC prompt",severity:"Coordination check",sheet:"Multiple / confirm",page:"Set-wide",issue:c.title+": "+c.desc,excerpt:"Triggered by matching terms in extracted document text."});
+  }
+ });
+ phase8LatestQcText="ARCH CODE ANALYZER — PHASE 8 PRELIMINARY QC SCREENING\nFile: "+uploadedPdfName+"\nPages: "+phase7DocumentPageCount+"\n\n"+findings.map((f,i)=>(i+1)+". ["+f.category+"] "+f.issue+"\nSeverity: "+f.severity+"\nSheet/page: "+f.sheet+" / "+f.page+"\nExcerpt: "+f.excerpt).join("\n\n")+"\n\nImportant: These are text-based screening candidates and coordination prompts, not verified design errors. Review against the actual drawing pages.";
+ summary.innerHTML="<strong>Preliminary QC screening complete.</strong><br>"+findings.length+" candidate finding(s) and review prompts generated from searchable text.<br><span class='muted'>This local screening does not visually inspect drawing geometry and cannot establish that a code or design requirement is violated.</span>";
+ holder.innerHTML=findings.length?findings.map((f,i)=>'<div class="result"><strong>'+ (i+1)+'. '+escapeHTML(f.category)+'</strong> <span class="small-note">('+escapeHTML(f.severity)+')</span><br>'+escapeHTML(f.issue)+'<br><span class="muted">Sheet/page: '+escapeHTML(String(f.sheet))+' / '+escapeHTML(String(f.page))+'</span><br><small>'+escapeHTML(f.excerpt)+'</small></div>').join(""):'<div class="result">No candidate findings were generated. This does not mean the document set is error-free.</div>';
+}
+function phase8CopyQcReport(){
+ if(!phase8LatestQcText){document.getElementById("phase8QcSummary").textContent="Run document QC screening first.";return;}
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(phase8LatestQcText).then(()=>document.getElementById("phase8QcSummary").textContent="QC findings copied.").catch(()=>document.getElementById("phase8QcSummary").textContent=phase8LatestQcText);}
+ else{document.getElementById("phase8QcSummary").textContent=phase8LatestQcText;}
+}
 </script>
 </body>
 </html>
