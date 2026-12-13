@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 10</title>
+<title>ARCH CODE ANALYZER - Phase 11</title>
 
 <style>
 *{box-sizing:border-box}
@@ -662,6 +662,22 @@ Your detail notes will appear here.
 <div id="pdfPreviewWrap" style="display:none;margin-top:14px">
 <label>PDF preview</label>
 <iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
+</div>
+
+
+<div class="panel" id="phase11AnonymizePanel">
+<h2>Phase 11 / Hide Entire Title Blocks</h2>
+<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet by dragging a rectangle over it in the PDF preview. Check every page because title blocks may move or change size. The original upload is never modified.</p>
+<div class="result" style="border:1px solid #b7791f">
+<strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
+</div>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
+<button onclick="phase11StartRedactionSelection()">Select title block on current page</button>
+<button class="secondary" onclick="phase11ClearCurrentRedaction()">Clear current page selection</button>
+<button onclick="phase11ExportAnonymizedPdf()">Create anonymized PDF</button>
+</div>
+<div class="result" id="phase11Status">Upload a PDF, go to page 1, and select the entire title block. Repeat on every sheet.</div>
+<div class="result" id="phase11PageStatus">No title block selections yet.</div>
 </div>
 
 <div class="panel" id="phase9MarkupPanel">
@@ -1328,11 +1344,14 @@ async function phase9RenderPage(){
  canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";overlay.style.width=viewport.width+"px";overlay.style.height=viewport.height+"px";
  phase9Viewport=viewport;document.getElementById("phase9CanvasStage").style.display="block";
  await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
- overlay.onclick=function(ev){if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
+ overlay.onclick=function(ev){if(phase11RedactionMode)return;if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
+ overlay.onpointerdown=function(ev){if(!phase11RedactionMode)return;ev.preventDefault();const r=overlay.getBoundingClientRect();phase11DragStart={x:(ev.clientX-r.left)/r.width,y:(ev.clientY-r.top)/r.height};overlay.setPointerCapture(ev.pointerId);};
+ overlay.onpointerup=function(ev){if(!phase11RedactionMode||!phase11DragStart)return;const r=overlay.getBoundingClientRect();const end={x:(ev.clientX-r.left)/r.width,y:(ev.clientY-r.top)/r.height};const x=Math.max(0,Math.min(phase11DragStart.x,end.x)),y=Math.max(0,Math.min(phase11DragStart.y,end.y));const w=Math.min(1,Math.abs(end.x-phase11DragStart.x)),h=Math.min(1,Math.abs(end.y-phase11DragStart.y));phase11DragStart=null;if(w<0.005||h<0.005){document.getElementById("phase11Status").textContent="Selection was too small. Drag across the full title block.";return;}if(!phase11Redactions[pageNum])phase11Redactions[pageNum]=[];phase11Redactions[pageNum]=[{x,y,w,h}];phase11RedactionMode=false;overlay.style.cursor="crosshair";phase9DrawOverlay(pageNum);phase11UpdateStatus();document.getElementById("phase11Status").textContent="Title block area selected on page "+pageNum+". Review the preview carefully, then move to the next page.";};
 }
 function phase9DrawOverlay(pageNum){
  const c=document.getElementById("phase9OverlayCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);
  phase9Annotations.filter(a=>a.page===pageNum).forEach((a)=>{const x=a.x*c.width,y=a.y*c.height;ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fillStyle="#e53935";ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold 15px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(phase9Annotations.indexOf(a)+1),x,y);});
+ (phase11Redactions[pageNum]||[]).forEach(r=>{ctx.fillStyle="#000";ctx.fillRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);ctx.strokeStyle="#ffcc00";ctx.lineWidth=3;ctx.strokeRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);});
 }
 function phase9RenderList(){
  const el=document.getElementById("phase9MarkupList");if(!phase9Annotations.length){el.textContent="No PDF markups placed yet.";return;}
@@ -1349,10 +1368,86 @@ async function phase9ExportAnnotatedPdf(){
  }catch(e){document.getElementById("phase9PlacementStatus").textContent="Could not export annotated PDF: "+e.message;}
 }
 
+
+// PHASE 11 — user-confirmed, page-by-page title-block redaction.
+// Coordinates are normalized to each rendered page, so they remain valid at export resolution.
+let phase11Redactions = {};
+let phase11RedactionMode = false;
+let phase11DragStart = null;
+
+function phase11StartRedactionSelection(){
+ if(!phase9PdfDocument){document.getElementById("phase11Status").textContent="Upload a PDF first.";return;}
+ phase11RedactionMode=true;
+ phase9PlacementActive=false;
+ const page=Number(document.getElementById("phase9PageNumber").value)||1;
+ const overlay=document.getElementById("phase9OverlayCanvas");
+ overlay.style.cursor="crosshair";
+ document.getElementById("phase11Status").textContent="Selection mode is active for page "+page+". Drag a rectangle around the ENTIRE title block, including logo, project information, sheet number/title, dates, signatures, and revision information.";
+}
+function phase11ClearCurrentRedaction(){
+ const page=Number(document.getElementById("phase9PageNumber").value)||1;
+ delete phase11Redactions[page];
+ phase11RedactionMode=false;phase11DragStart=null;
+ const overlay=document.getElementById("phase9OverlayCanvas");if(overlay)overlay.style.cursor="crosshair";
+ phase9DrawOverlay(page);phase11UpdateStatus();
+ document.getElementById("phase11Status").textContent="Title block selection cleared from page "+page+".";
+}
+function phase11UpdateStatus(){
+ const total=Object.keys(phase11Redactions).filter(k=>(phase11Redactions[k]||[]).length).length;
+ const pages=phase9PdfDocument?phase9PdfDocument.numPages:0;
+ document.getElementById("phase11PageStatus").textContent="Pages with title-block selections: "+total+" of "+pages+". "+(total===pages&&pages>0?"Every page has a selection.":"You must select and verify the title block on every page before export.");
+}
+async function phase11ExportAnonymizedPdf(){
+ const status=document.getElementById("phase11Status");
+ if(!phase9PdfDocument||!phase9PdfBytes){status.textContent="Upload a PDF first.";return;}
+ const pageCount=phase9PdfDocument.numPages;
+ const selected=Object.keys(phase11Redactions).filter(k=>(phase11Redactions[k]||[]).length);
+ if(selected.length!==pageCount){status.textContent="Not ready: title blocks are selected on "+selected.length+" of "+pageCount+" pages. Review every page and select the complete title block on each one.";return;}
+ if(!window.PDFLib){status.textContent="PDF export library did not load. Check your internet connection and refresh.";return;}
+ if(!window.confirm("Create a separate anonymized PDF with the selected title-block areas permanently covered? The original uploaded PDF will remain unchanged. The exported pages will be raster images, not searchable vector PDFs."))return;
+ try{
+  status.textContent="Creating anonymized copy. Rendering and sanitizing page 1 of "+pageCount+"...";
+  const {PDFDocument}=PDFLib;
+  const out=await PDFDocument.create();
+  for(let pageNo=1;pageNo<=pageCount;pageNo++){
+   status.textContent="Creating anonymized copy. Processing page "+pageNo+" of "+pageCount+"...";
+   const sourcePage=await phase9PdfDocument.getPage(pageNo);
+   const base=sourcePage.getViewport({scale:1});
+   const scale=Math.min(3,5000/Math.max(base.width,base.height));
+   const viewport=sourcePage.getViewport({scale});
+   const canvas=document.createElement("canvas");
+   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   const ctx=canvas.getContext("2d",{alpha:false});
+   ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+   await sourcePage.render({canvasContext:ctx,viewport}).promise;
+   (phase11Redactions[pageNo]||[]).forEach(r=>{
+    const x=Math.round(r.x*canvas.width),y=Math.round(r.y*canvas.height);
+    const w=Math.round(r.w*canvas.width),h=Math.round(r.h*canvas.height);
+    ctx.fillStyle="#000";ctx.fillRect(x,y,w,h);
+   });
+   const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+   if(!png)throw new Error("Could not create page image for page "+pageNo+".");
+   const pngBytes=new Uint8Array(await png.arrayBuffer());
+   const embedded=await out.embedPng(pngBytes);
+   const page=out.addPage([base.width,base.height]);
+   page.drawImage(embedded,{x:0,y:0,width:base.width,height:base.height});
+   canvas.width=1;canvas.height=1;
+  }
+  const bytes=await out.save();
+  const blob=new Blob([bytes],{type:"application/pdf"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");link.href=url;
+  link.download=(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_ANONYMIZED.pdf";
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent="Anonymized PDF created. Check the downloaded file page by page before sharing or submitting it. The original PDF remains unchanged.";
+ }catch(err){status.textContent="Anonymized export failed: "+err.message+". Your original PDF has not been changed.";}
+}
+
 async function handleDrawingUpload(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
- uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
+ uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
  document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
  if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
  uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
@@ -1375,7 +1470,7 @@ async function handleDrawingUpload(event){
   // Do not auto-fill sheet or drawing type from a document-wide first match.
   document.getElementById("detSheet").value="";document.getElementById("detType").value="";
   document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
-  document.getElementById("pdfReviewResult").textContent="All "+pdf.numPages+" pages have been indexed. Review the page-by-page candidates and confirm the correct drawing sheet before generating a report.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();
+  document.getElementById("pdfReviewResult").textContent="All "+pdf.numPages+" pages have been indexed. Review the page-by-page candidates and confirm the correct drawing sheet before generating a report.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();phase11UpdateStatus();
  }catch(err){document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";}
 }
 
