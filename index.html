@@ -823,7 +823,7 @@ Your detail notes will appear here.
 
 <div class="panel" id="phase11AnonymizePanel">
 <h2>Protect Project Information — Title-Block Redaction</h2>
-<p class="muted">Create a separate anonymized copy before review. Click Select title block, then drag on the LOWER drawing workspace (below this panel) from one corner of the title block to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified. The extracted text is retained only for on-page review tools; it is not removed from the original upload.</p>
+<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet using the lower drawing workspace: click and hold at one corner, drag to the opposite corner, then release. Check every page because title blocks may move or change size. The original upload is never modified. The extracted text is retained only for on-page review tools; it is not removed from the original upload.</p>
 <div class="result" style="border:1px solid #b7791f">
 <strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
 </div>
@@ -853,9 +853,9 @@ Your detail notes will appear here.
 </div>
 <div id="phase9PlacementStatus" class="result">Upload a PDF, enter a note, and click “Click PDF to place markup.”</div>
 <div style="position:relative;width:100%;overflow:auto;background:#e7eaf0;border-radius:10px;padding:8px;margin-top:12px">
-<div id="phase9CanvasStage" style="position:relative;width:max-content;margin:0 auto;display:none">
+<div id="phase9CanvasStage" style="position:relative;width:max-content;max-width:100%;margin:0 auto;display:none">
 <canvas id="phase9PdfCanvas" style="display:block;max-width:100%;height:auto"></canvas>
-<canvas id="phase9OverlayCanvas" style="position:absolute;left:0;top:0;cursor:crosshair;max-width:100%;height:auto;touch-action:none;user-select:none;pointer-events:auto"></canvas>
+<canvas id="phase9OverlayCanvas" style="position:absolute;left:0;top:0;z-index:10;display:block;cursor:crosshair;max-width:100%;height:auto;touch-action:none;user-select:none;pointer-events:auto"></canvas>
 </div></div>
 <h3 style="margin-top:14px">Markup register</h3>
 <div id="phase9MarkupList" class="result">No PDF markups placed yet.</div>
@@ -1477,74 +1477,68 @@ async function phase9RenderPage(){
  if(!phase9PdfDocument)return;
  const pageNum=Math.max(1,Math.min(phase9PdfDocument.numPages,Number(document.getElementById("phase9PageNumber").value)||1));
  document.getElementById("phase9PageNumber").value=pageNum;
- const page=await phase9PdfDocument.getPage(pageNum),base=page.getViewport({scale:1}),maxWidth=Math.min(1100,document.getElementById("phase9MarkupPanel").clientWidth-48),scale=maxWidth/base.width;
+ const page=await phase9PdfDocument.getPage(pageNum),base=page.getViewport({scale:1}),panelWidth=document.getElementById("phase9MarkupPanel").clientWidth||900,maxWidth=Math.max(320,Math.min(1100,panelWidth-48)),scale=maxWidth/base.width;
  const viewport=page.getViewport({scale:Math.max(.35,scale)}),canvas=document.getElementById("phase9PdfCanvas"),overlay=document.getElementById("phase9OverlayCanvas"),ctx=canvas.getContext("2d");
  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);overlay.width=canvas.width;overlay.height=canvas.height;
  canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";overlay.style.width=viewport.width+"px";overlay.style.height=viewport.height+"px";
  phase9Viewport=viewport;document.getElementById("phase9CanvasStage").style.display="block";
  await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
- overlay.onclick=function(ev){if(phase11RedactionMode)return;if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
 
+ overlay.onclick=function(ev){
+  if(phase11RedactionMode || !phase9PlacementActive)return;
+  const r=overlay.getBoundingClientRect();
+  const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
+  const note=document.getElementById("phase9Note").value.trim();
+  phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});
+  phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);
+  document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";
+ };
 
- overlay.style.touchAction="none";
+ // Use mouse events for desktop reliability and pointer events for touch/stylus.
  overlay.style.pointerEvents="auto";
- overlay.style.position="absolute";
- overlay.style.zIndex="5";
+ overlay.style.touchAction="none";
+ overlay.style.cursor=phase11RedactionMode?"crosshair":"default";
  overlay.onpointerdown=function(ev){
   if(!phase11RedactionMode)return;
   ev.preventDefault();
-  const rect=overlay.getBoundingClientRect();
-  if(!rect.width||!rect.height)return;
-  const px=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
-  const py=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
-  phase11DragStart={x:px,y:py,pointerId:ev.pointerId};
+  const r=overlay.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  phase11DragStart={x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)),pointerId:ev.pointerId};
   try{overlay.setPointerCapture(ev.pointerId);}catch(e){}
-  document.getElementById("phase11Status").textContent="Dragging selection… keep holding and move to the opposite corner of the title block.";
+  document.getElementById("phase11Status").textContent="Dragging… keep holding and move to the opposite corner of the title block.";
  };
  overlay.onpointermove=function(ev){
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
   ev.preventDefault();
-  const rect=overlay.getBoundingClientRect();
-  const ex=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
-  const ey=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
+  const r=overlay.getBoundingClientRect();
+  const ex=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),ey=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
   phase9DrawOverlay(pageNum);
-  const ctx=overlay.getContext("2d");
-  const x=Math.min(phase11DragStart.x,ex)*overlay.width;
-  const y=Math.min(phase11DragStart.y,ey)*overlay.height;
-  const w=Math.abs(ex-phase11DragStart.x)*overlay.width;
-  const h=Math.abs(ey-phase11DragStart.y)*overlay.height;
-  ctx.fillStyle="rgba(225,29,72,.30)";
-  ctx.fillRect(x,y,w,h);
-  ctx.strokeStyle="#e11d48";
-  ctx.lineWidth=Math.max(3,overlay.width/500);
-  ctx.strokeRect(x,y,w,h);
+  const c=overlay.getContext("2d");
+  const x=Math.min(phase11DragStart.x,ex)*overlay.width,y=Math.min(phase11DragStart.y,ey)*overlay.height;
+  const w=Math.abs(ex-phase11DragStart.x)*overlay.width,h=Math.abs(ey-phase11DragStart.y)*overlay.height;
+  c.fillStyle="rgba(225,29,72,.28)";c.fillRect(x,y,w,h);
+  c.strokeStyle="#e11d48";c.lineWidth=Math.max(3,overlay.width/500);c.strokeRect(x,y,w,h);
  };
  overlay.onpointerup=function(ev){
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
   ev.preventDefault();
-  const rect=overlay.getBoundingClientRect();
-  const ex=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
-  const ey=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
-  const sx=phase11DragStart.x,sy=phase11DragStart.y;
-  phase11DragStart=null;
+  const r=overlay.getBoundingClientRect();
+  const ex=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),ey=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
+  const sx=phase11DragStart.x,sy=phase11DragStart.y;phase11DragStart=null;
   const x=Math.min(sx,ex),y=Math.min(sy,ey),w=Math.abs(ex-sx),h=Math.abs(ey-sy);
-  if(w*rect.width<12||h*rect.height<12){
+  if(w*r.width<12||h*r.height<12){
    phase9DrawOverlay(pageNum);
-   document.getElementById("phase11Status").textContent="Selection too small. Try again: press at the top-left corner of the title block, drag to its bottom-right corner, and release.";
+   document.getElementById("phase11Status").textContent="Selection too small. Try again, dragging across the full title block.";
    return;
   }
-  phase11Redactions[pageNum]=[{x,y,w,h}];
-  phase11RedactionMode=false;
-  overlay.style.cursor="crosshair";
-  phase9DrawOverlay(pageNum);
-  phase11UpdateStatus();
-  document.getElementById("phase11Status").textContent="Selection saved for page "+pageNum+". Confirm the black/yellow rectangle covers the entire title block. Change the PDF page and repeat for every sheet.";
+  phase11Redactions[pageNum]=[{x,y,w,h}];phase11RedactionMode=false;
+  overlay.style.cursor="default";phase9DrawOverlay(pageNum);phase11UpdateStatus();
+  document.getElementById("phase11Status").textContent="Selection saved on page "+pageNum+". Check the black rectangle covers the entire title block. Repeat on every page.";
   try{overlay.releasePointerCapture(ev.pointerId);}catch(e){}
  };
  overlay.onpointercancel=function(){
-  phase11DragStart=null;
-  phase9DrawOverlay(pageNum);
-  document.getElementById("phase11Status").textContent="Selection cancelled. Click Select title block again and retry.";
+  phase11DragStart=null;phase9DrawOverlay(pageNum);
+  document.getElementById("phase11Status").textContent="Selection cancelled. Click Select title block and try again.";
  };
 
 }
@@ -1572,24 +1566,71 @@ async function phase9ExportAnnotatedPdf(){
 // PHASE 11 — user-confirmed, page-by-page title-block redaction.
 // Coordinates are normalized to each rendered page, so they remain valid at export resolution.
 let phase11Redactions = {};
+let phase11LoadedFileKey = "";
+let phase11PdfLoadPromise = null;
+
+function phase11FileKey(file){
+ return file ? [file.name,file.size,file.lastModified].join("|") : "";
+}
+
+async function phase11EnsurePdfReady(){
+ const input=document.getElementById("drawingPdf");
+ const file=input&&input.files&&input.files[0];
+ if(!file) throw new Error("Choose your PDF in the Upload architectural PDF field first.");
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")) throw new Error("The selected file is not a PDF.");
+ const key=phase11FileKey(file);
+ if(phase11PdfLoadPromise) await phase11PdfLoadPromise;
+ if(phase9PdfDocument && phase9PdfBytes && phase11LoadedFileKey===key) return phase9PdfDocument;
+ if(!window.pdfjsLib) throw new Error("The PDF reader library did not load. Refresh the website and try again.");
+ phase11PdfLoadPromise=(async()=>{
+  const buffer=await file.arrayBuffer();
+  const bytes=buffer.slice(0);
+  const doc=await pdfjsLib.getDocument({data:buffer.slice(0)}).promise;
+  phase9PdfBytes=bytes;
+  phase9PdfDocument=doc;
+  phase11LoadedFileKey=key;
+  uploadedPdfName=file.name;
+  phase9Annotations=[];
+  phase9RenderList();
+  phase11Redactions={};
+  phase11RedactionMode=false;
+  phase11DragStart=null;
+  document.getElementById("phase9PageNumber").value=1;
+  await phase9RenderPage();
+  phase11UpdateStatus();
+  return doc;
+ })();
+ try { return await phase11PdfLoadPromise; }
+ finally { phase11PdfLoadPromise=null; }
+}
 let phase11RedactionMode = false;
 let phase11DragStart = null;
 
-function phase11StartRedactionSelection(){
- if(!phase9PdfDocument){document.getElementById("phase11Status").textContent="Upload a PDF first.";return;}
- const pageInput=document.getElementById("phase9PageNumber");
- const page=Math.max(1,Math.min(phase9PdfDocument.numPages,Number(pageInput.value)||1));
- pageInput.value=page;
- phase11RedactionMode=true;
- phase9PlacementActive=false;
- const overlay=document.getElementById("phase9OverlayCanvas");
- if(!overlay){document.getElementById("phase11Status").textContent="The lower PDF drawing workspace is not ready. Refresh the page and upload the PDF again.";return;}
- overlay.style.cursor="crosshair";
- overlay.style.pointerEvents="auto";
- overlay.style.touchAction="none";
- const stage=document.getElementById("phase9CanvasStage");
- if(stage)stage.scrollIntoView({behavior:"smooth",block:"center"});
- document.getElementById("phase11Status").textContent="SELECTION MODE ON — use the LOWER drawing preview below. Move to the title block, press and hold the mouse button, drag diagonally across the whole title block, then release. On a phone, press and hold, drag, and release.";
+async function phase11StartRedactionSelection(){
+ const status=document.getElementById("phase11Status");
+ const button=document.querySelector('#phase11AnonymizePanel button[onclick="phase11StartRedactionSelection()"]');
+ if(button)button.disabled=true;
+ try{
+  status.textContent="Checking the selected PDF and preparing the drawing workspace…";
+  await phase11EnsurePdfReady();
+  const overlay=document.getElementById("phase9OverlayCanvas");
+  const stage=document.getElementById("phase9CanvasStage");
+  if(!overlay||!stage||!overlay.width) throw new Error("The drawing canvas is not ready yet. Wait for the PDF preview to finish, then try again.");
+  const page=Math.max(1,Math.min(phase9PdfDocument.numPages,Number(document.getElementById("phase9PageNumber").value)||1));
+  document.getElementById("phase9PageNumber").value=page;
+  phase11RedactionMode=true;
+  phase11DragStart=null;
+  phase9PlacementActive=false;
+  overlay.style.pointerEvents="auto";
+  overlay.style.touchAction="none";
+  overlay.style.cursor="crosshair";
+  stage.scrollIntoView({behavior:"smooth",block:"center"});
+  status.textContent="SELECTION MODE IS ON — drag across the full title block on the drawing below, then release. The red selection rectangle should appear.";
+ }catch(err){
+  status.textContent=err.message||"Could not prepare the PDF selection workspace.";
+ }finally{
+  if(button)button.disabled=false;
+ }
 }
 function phase11ClearCurrentRedaction(){
  const page=Number(document.getElementById("phase9PageNumber").value)||1;
@@ -1606,7 +1647,8 @@ function phase11UpdateStatus(){
 }
 async function phase11ExportAnonymizedPdf(){
  const status=document.getElementById("phase11Status");
- if(!phase9PdfDocument||!phase9PdfBytes){status.textContent="Upload a PDF first.";return;}
+ try{ await phase11EnsurePdfReady(); }
+ catch(err){ status.textContent=err.message||"Upload and wait for a PDF before exporting."; return; }
  const pageCount=phase9PdfDocument.numPages;
  const selected=Object.keys(phase11Redactions).filter(k=>(phase11Redactions[k]||[]).length);
  if(selected.length!==pageCount){status.textContent="Not ready: title blocks are selected on "+selected.length+" of "+pageCount+" pages. Review every page and select the complete title block on each one.";return;}
@@ -1655,6 +1697,8 @@ async function handleDrawingUpload(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
  uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
+ phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11PdfLoadPromise=null;phase9Annotations=[];phase9RenderList();
+ document.getElementById("phase11Status").textContent="Loading the selected PDF…";
  document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
  if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
  uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
@@ -1662,7 +1706,7 @@ async function handleDrawingUpload(event){
  try{
   if(!window.pdfjsLib)throw new Error("PDF reading library did not load. Check your internet connection and refresh.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const bytes=await file.arrayBuffer();phase9PdfBytes=bytes.slice(0);const pdf=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise;phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
+  const bytes=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise;phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;phase11LoadedFileKey=phase11FileKey(file);phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
   const pageSummaries=[];
   for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
    const page=await pdf.getPage(pageNo),content=await page.getTextContent();
@@ -1678,7 +1722,11 @@ async function handleDrawingUpload(event){
   document.getElementById("detSheet").value="";document.getElementById("detType").value="";
   document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
   document.getElementById("pdfReviewResult").textContent="PDF loaded. Use the drawing preview and review tools below.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();phase11UpdateStatus();
- }catch(err){document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";}
+ }catch(err){
+  phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
+  document.getElementById("phase11Status").textContent="PDF loading failed. Choose the file again after correcting the issue.";
+  document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";
+ }
 }
 
 function runPreliminaryPdfReview(){
