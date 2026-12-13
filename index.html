@@ -652,20 +652,17 @@ Your detail notes will appear here.
 <section id="pdfreview" class="section">
 <div class="panel">
 <h2>PDF Drawing Review + AI Assistant</h2>
-<p class="muted">Upload a complete architectural construction document set for spelling review, architectural quality control, cross-reference checking, and detail research assistance.</p>
+<p class="muted">Upload an architectural construction document set to view, inspect, and mark up the original PDF drawing pages.</p>
 <label for="drawingPdf">Upload architectural PDF</label>
 <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
 <div class="result" id="pdfStatus">No drawing uploaded yet.</div>
-<div id="pdfPages" class="grid" style="margin-top:12px"></div>
-<div class="result" id="phase7IndexSummary" style="margin-top:12px">Phase 7: the complete drawing index will appear here after all PDF pages are processed.</div>
-<div id="phase7PageIndex" class="grid" style="margin-top:12px"></div>
 <div id="pdfPreviewWrap" style="display:none;margin-top:14px">
 <label>PDF preview</label>
 <iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
 </div>
 
 <div class="panel" id="phase9MarkupPanel">
-<h2>Phase 11 / PDF Quality Control & Markup</h2>
+<h2>Phase 13 / PDF Quality Control & Markup</h2>
 <p class="muted">Use the uploaded drawing itself as the quality-control workspace. Place numbered comments at the exact drawing locations, record suggested corrections, and export an annotated PDF. Automated text screening is intentionally removed from the page; future AI findings will need verified page locations before they are drawn onto the PDF.</p>
 <div class="grid">
 <div><label for="phase9PageNumber">PDF page</label><input id="phase9PageNumber" type="number" min="1" value="1" onchange="phase9RenderPage()"></div>
@@ -1204,7 +1201,23 @@ async function phase9RenderPage(){
  canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";overlay.style.width=viewport.width+"px";overlay.style.height=viewport.height+"px";
  phase9Viewport=viewport;document.getElementById("phase9CanvasStage").style.display="block";
  await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
- overlay.onclick=function(ev){if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
+ overlay.onclick=function(ev){
+  if(!phase9PlacementActive)return;
+  const r=overlay.getBoundingClientRect();
+  const displayX=ev.clientX-r.left,displayY=ev.clientY-r.top;
+  const x=displayX/r.width,y=displayY/r.height;
+  // Convert the clicked screen point through PDF.js so the exported annotation
+  // lands correctly even on rotated PDF pages.
+  const pdfPoint=phase9Viewport.convertToPdfPoint(displayX,displayY);
+  const note=document.getElementById("phase9Note").value.trim();
+  phase9Annotations.push({
+    page:pageNum,x,y,pdfX:pdfPoint[0],pdfY:pdfPoint[1],
+    category:document.getElementById("phase9Category").value,
+    severity:document.getElementById("phase9Severity").value,note
+  });
+  phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);
+  document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";
+};
 }
 function phase9DrawOverlay(pageNum){
  const c=document.getElementById("phase9OverlayCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);
@@ -1217,49 +1230,115 @@ function phase9RenderList(){
 function phase9GoToMarkup(i){document.getElementById("phase9PageNumber").value=phase9Annotations[i].page;phase9RenderPage();}
 function phase9DeleteMarkup(i){phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();}
 async function phase9ExportAnnotatedPdf(){
- if(!phase9PdfBytes||!phase9Annotations.length){document.getElementById("phase9PlacementStatus").textContent="Upload a PDF and place at least one markup before exporting.";return;}
- if(!window.PDFLib){document.getElementById("phase9PlacementStatus").textContent="PDF export library did not load. Check your internet connection and refresh.";return;}
- try{const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes),font=await pdfDoc.embedFont(StandardFonts.Helvetica),pages=pdfDoc.getPages();
- phase9Annotations.forEach((a,i)=>{const page=pages[a.page-1],size=page.getSize(),x=a.x*size.width,y=(1-a.y)*size.height;page.drawCircle({x,y,size:11,color:rgb(0.88,0.12,0.12),borderColor:rgb(1,1,1),borderWidth:1});page.drawText(String(i+1),{x:x-3.2,y:y-3.5,size:9,font,color:rgb(1,1,1)});const label=(i+1)+". "+a.category+" / "+a.severity+": "+a.note;const max=Math.max(180,Math.min(360,size.width*.48));const words=label.split(/\s+/);let lines=[],line="";words.forEach(w=>{const test=line?line+" "+w:w;if(font.widthOfTextAtSize(test,8)>max&&line){lines.push(line);line=w;}else line=test;});if(line)lines.push(line);let yy=Math.max(18,y-25);lines.forEach(t=>{page.drawText(t,{x:Math.min(x+14,size.width-max-8),y:yy,size:8,font,color:rgb(.65,.04,.04)});yy-=10;});});
- const bytes=await pdfDoc.save(),blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_MARKED_UP.pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);document.getElementById("phase9PlacementStatus").textContent="Annotated PDF exported with "+phase9Annotations.length+" markup(s).";
- }catch(e){document.getElementById("phase9PlacementStatus").textContent="Could not export annotated PDF: "+e.message;}
+ if(!phase9PdfBytes||!phase9Annotations.length){
+  document.getElementById("phase9PlacementStatus").textContent="Upload a PDF and place at least one markup before exporting.";return;
+ }
+ if(!window.PDFLib){
+  document.getElementById("phase9PlacementStatus").textContent="PDF export library did not load. Check your internet connection and refresh.";return;
+ }
+ try{
+  const {PDFDocument,StandardFonts,rgb}=PDFLib;
+  const pdfDoc=await PDFDocument.load(phase9PdfBytes);
+  const font=await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const pages=pdfDoc.getPages();
+
+  phase9Annotations.forEach((a,i)=>{
+   const page=pages[a.page-1];
+   const size=page.getSize();
+   // New markups store true PDF coordinates converted from the visible page.
+   // The fallback supports annotations created before this update.
+   const x=Number.isFinite(a.pdfX)?a.pdfX:a.x*size.width;
+   const y=Number.isFinite(a.pdfY)?a.pdfY:(1-a.y)*size.height;
+   const number=String(i+1);
+   const radius=13;
+   const fontSize=11;
+   const textWidth=font.widthOfTextAtSize(number,fontSize);
+
+   // Draw a white halo, red numbered circle, then a larger centered white number.
+   page.drawCircle({
+    x,y,size:radius+1,
+    color:rgb(1,1,1),borderColor:rgb(1,1,1),borderWidth:1
+   });
+   page.drawCircle({
+    x,y,size:radius,
+    color:rgb(0.88,0.08,0.08),borderColor:rgb(1,1,1),borderWidth:1.5
+   });
+   page.drawText(number,{
+    x:x-textWidth/2,
+    y:y-fontSize*0.34,
+    size:fontSize,font,color:rgb(1,1,1)
+   });
+
+   const label=number+". "+a.category+" / "+a.severity+": "+a.note;
+   const max=Math.max(180,Math.min(360,size.width*.48));
+   const words=label.split(/\\s+/);
+   const lines=[];
+   let line="";
+   words.forEach(w=>{
+    const test=line?line+" "+w:w;
+    if(font.widthOfTextAtSize(test,8)>max&&line){lines.push(line);line=w;}
+    else line=test;
+   });
+   if(line)lines.push(line);
+   let yy=Math.max(18,y-radius-15);
+   lines.forEach(t=>{
+    page.drawText(t,{
+     x:Math.min(Math.max(8,x+radius+5),Math.max(8,size.width-max-8)),
+     y:yy,size:8,font,color:rgb(.65,.04,.04)
+    });
+    yy-=10;
+   });
+  });
+
+  const bytes=await pdfDoc.save();
+  const blob=new Blob([bytes],{type:"application/pdf"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=(uploadedPdfName||"drawing-set.pdf").replace(/\\.pdf$/i,"")+"_MARKED_UP.pdf";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  document.getElementById("phase9PlacementStatus").textContent=
+   "Annotated PDF exported with "+phase9Annotations.length+" clearly numbered markup(s). Open the downloaded file to verify the red numbered circles and notes.";
+ }catch(e){
+  document.getElementById("phase9PlacementStatus").textContent="Could not export annotated PDF: "+e.message;
+ }
 }
 
 async function handleDrawingUpload(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
- if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){
+  document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;
+ }
  uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
  phase9PdfDocument=null;phase9PdfBytes=null;phase9Annotations=[];phase9PlacementActive=false;phase9RenderList();
- document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
+ document.getElementById("pdfStatus").textContent="Loading PDF for visual review and markup...";
  if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
- uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
- document.getElementById("pdfPages").innerHTML="";document.getElementById("phase7PageIndex").innerHTML="";
+ uploadedPdfUrl=URL.createObjectURL(file);
+ document.getElementById("pdfPreview").src=uploadedPdfUrl;
+ document.getElementById("pdfPreviewWrap").style.display="block";
  try{
-  if(!window.pdfjsLib)throw new Error("PDF reading library did not load. Check your internet connection and refresh.");
+  if(!window.pdfjsLib)throw new Error("PDF viewing library did not load. Check your internet connection and refresh.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  // Keep an untouched copy for PDF export. PDF.js may transfer/detach the
-  // Uint8Array buffer to its worker, so never reuse the same buffer afterward.
+  // Keep a separate, untouched byte copy for exporting annotations.
   const originalBytes=new Uint8Array(await file.arrayBuffer());
   phase9PdfBytes=originalBytes.slice();
   const pdfJsBytes=originalBytes.slice();
   const pdf=await pdfjsLib.getDocument({data:pdfJsBytes}).promise;
-  phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
-  const pageSummaries=[];
-  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-   const page=await pdf.getPage(pageNo),content=await page.getTextContent();
-   const text=content.items.map(item=>item.str).filter(Boolean).join(" ");
-   uploadedPdfText+="\n\n--- PAGE "+pageNo+" ---\n"+text;
-   phase7PageRecords.push({page:pageNo,text,classification:phase7ClassifyPage(text),sheetCandidates:phase7FindSheetCandidates(text),title:phase7PageTitle(text)});
-   pageSummaries.push("Page "+pageNo+": "+(text.trim()?text.trim().slice(0,180):"[No selectable text detected; may be scanned]"));
-  }
-  document.getElementById("pdfStatus").textContent=file.name+" | "+pdf.numPages+" page(s) reviewed | "+uploadedPdfText.length+" extracted characters.";
-  document.getElementById("pdfPages").innerHTML=pageSummaries.map(p=>'<div class="result">'+escapeHTML(p)+'</div>').join("");
-  phase7RenderIndex();
-  // Do not auto-fill sheet or drawing type from a document-wide first match.
-  document.getElementById("detSheet").value="";document.getElementById("detType").value="";
-  document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
-  document.getElementById("pdfReviewResult").textContent="All "+pdf.numPages+" pages have been indexed. Review the page-by-page candidates and confirm the correct drawing sheet before generating a report.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();
- }catch(err){document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";}
+  phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();
+  phase7DocumentPageCount=pdf.numPages;
+  document.getElementById("pdfStatus").textContent=
+   file.name+" | "+pdf.numPages+" page(s) loaded | Ready for visual review and PDF markup.";
+  document.getElementById("detSheet").value="";
+  document.getElementById("detType").value="";
+  document.getElementById("detDimensions").value="";
+  document.getElementById("pdfReviewResult").textContent=
+   "PDF loaded for visual review. Select a page in the markup workspace to inspect and annotate the original drawing.";
+  document.getElementById("phase9PageNumber").value=1;
+  await phase9RenderPage();
+ }catch(err){
+  document.getElementById("pdfStatus").textContent="Could not load this PDF: "+err.message;
+ }
 }
 
 function runPreliminaryPdfReview(){
