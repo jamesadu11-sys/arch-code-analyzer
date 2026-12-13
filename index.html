@@ -1459,12 +1459,11 @@ function phase7PageTitle(text){
  return (useful.find(x=>/plan|elevation|section|schedule|detail|drawing|architectural|life safety/i.test(x))||useful[0]||"No searchable text detected").slice(0,115);
 }
 function phase7RenderIndex(){
- const summary=document.getElementById("phase7IndexSummary"),holder=document.getElementById("phase7PageIndex");
- if(!summary||!holder)return;
+ const summary=document.getElementById("phase7IndexSummary");
+ if(!summary)return;
  const possible=phase7PageRecords.filter(p=>!["Cover / title sheet","Specifications / notes","Unclassified"].includes(p.classification.type));
  const scanned=phase7PageRecords.filter(p=>!p.text.trim());
  summary.innerHTML="<strong>Document summary</strong><br>"+phase7DocumentPageCount+" pages processed · "+possible.length+" possible drawing pages · "+scanned.length+" pages without selectable text.";
- if(holder)holder.innerHTML="";
 }
 // PHASE 9 — PDF-native visual markup workspace
 let phase9PdfDocument=null, phase9PdfBytes=null, phase9Annotations=[], phase9PlacementActive=false, phase9Viewport=null;
@@ -1693,42 +1692,89 @@ async function phase11ExportAnonymizedPdf(){
  }catch(err){status.textContent="Anonymized export failed: "+err.message+". Your original PDF has not been changed.";}
 }
 
-async function handleDrawingUpload(event){
- const file=event.target.files&&event.target.files[0];if(!file)return;
- if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
- uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
- phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11PdfLoadPromise=null;phase9Annotations=[];phase9RenderList();
- document.getElementById("phase11Status").textContent="Loading the selected PDF…";
- document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
- if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
- uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
- document.getElementById("pdfPages").innerHTML="";document.getElementById("phase7PageIndex").innerHTML="";
- try{
-  if(!window.pdfjsLib)throw new Error("PDF reading library did not load. Check your internet connection and refresh.");
-  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const bytes=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise;phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;phase11LoadedFileKey=phase11FileKey(file);phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
-  const pageSummaries=[];
-  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-   const page=await pdf.getPage(pageNo),content=await page.getTextContent();
-   const text=content.items.map(item=>item.str).filter(Boolean).join(" ");
-   uploadedPdfText+="\n\n--- PAGE "+pageNo+" ---\n"+text;
-   phase7PageRecords.push({page:pageNo,text,classification:phase7ClassifyPage(text),sheetCandidates:phase7FindSheetCandidates(text),title:phase7PageTitle(text)});
-   pageSummaries.push("Page "+pageNo+": "+(text.trim()?text.trim().slice(0,180):"[No selectable text detected; may be scanned]"));
-  }
-  document.getElementById("pdfStatus").textContent=file.name+" | "+pdf.numPages+" page(s) reviewed | "+uploadedPdfText.length+" extracted characters.";
-  document.getElementById("pdfPages").innerHTML="";
-  phase7RenderIndex();
-  // Do not auto-fill sheet or drawing type from a document-wide first match.
-  document.getElementById("detSheet").value="";document.getElementById("detType").value="";
-  document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
-  document.getElementById("pdfReviewResult").textContent="PDF loaded. Use the drawing preview and review tools below.";document.getElementById("phase9PageNumber").value=1;await phase9RenderPage();phase11UpdateStatus();
- }catch(err){
-  phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
-  document.getElementById("phase11Status").textContent="PDF loading failed. Choose the file again after correcting the issue.";
-  document.getElementById("pdfStatus").textContent="Could not read this PDF: "+err.message+". Scanned PDFs may require OCR.";
- }
+function phase11WithTimeout(promise, ms, label){
+ let timer;
+ return Promise.race([
+  promise,
+  new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds.")),ms);})
+ ]).finally(()=>clearTimeout(timer));
 }
 
+async function handleDrawingUpload(event){
+ const file=event.target.files&&event.target.files[0];
+ if(!file)return;
+ const status=document.getElementById("pdfStatus");
+ const phase11Status=document.getElementById("phase11Status");
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){
+  status.textContent="Please choose a PDF file.";return;
+ }
+ uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
+ phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
+ phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11PdfLoadPromise=null;
+ phase9Annotations=[];phase9RenderList();
+ phase11Status.textContent="Preparing PDF workspace…";
+ status.textContent="Opening PDF…";
+ if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
+ uploadedPdfUrl=URL.createObjectURL(file);
+ document.getElementById("pdfPreview").src=uploadedPdfUrl;
+ document.getElementById("pdfPreviewWrap").style.display="block";
+ document.getElementById("pdfPages").innerHTML="";
+ const oldIndex=document.getElementById("phase7PageIndex"); if(oldIndex)oldIndex.innerHTML="";
+ try{
+  if(!window.pdfjsLib)throw new Error("The PDF reading library did not load. Check your internet connection, then refresh the website.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const bytes=await phase11WithTimeout(file.arrayBuffer(),30000,"Reading the selected file");
+  const loadingTask=pdfjsLib.getDocument({data:bytes.slice(0)});
+  const pdf=await phase11WithTimeout(loadingTask.promise,60000,"Opening the PDF with the drawing reader");
+  phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;
+  phase11LoadedFileKey=phase11FileKey(file);
+  phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
+  document.getElementById("phase9PageNumber").value=1;
+  status.textContent="PDF opened — processing page 1 of "+pdf.numPages+"…";
+  phase11Status.textContent="PDF workspace ready. You can select title blocks while page text is being checked.";
+  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+   status.textContent="Reviewing page "+pageNo+" of "+pdf.numPages+"…";
+   let text="";
+   try{
+    const page=await phase11WithTimeout(pdf.getPage(pageNo),30000,"Loading page "+pageNo);
+    const content=await phase11WithTimeout(page.getTextContent(),20000,"Extracting text from page "+pageNo);
+    text=content.items.map(item=>item.str).filter(Boolean).join(" ");
+   }catch(pageErr){
+    text="";
+    console.warn("ARCH CODE ANALYZER: text extraction skipped on page "+pageNo,pageErr);
+   }
+   uploadedPdfText+="\n\n--- PAGE "+pageNo+" ---\n"+text;
+   phase7PageRecords.push({page:pageNo,text,classification:phase7ClassifyPage(text),sheetCandidates:phase7FindSheetCandidates(text),title:phase7PageTitle(text)});
+   status.textContent="Reviewed page "+pageNo+" of "+pdf.numPages+" — "+(uploadedPdfText.length.toLocaleString())+" characters collected.";
+   if(pageNo===1){
+    document.getElementById("phase9PageNumber").value=1;
+    try{await phase9RenderPage();}catch(renderErr){console.warn("Initial drawing preview render issue",renderErr);}
+   }
+  }
+  status.textContent=file.name+" | "+pdf.numPages+" page(s) opened | "+uploadedPdfText.length.toLocaleString()+" extracted characters.";
+  document.getElementById("pdfPages").innerHTML="";
+  phase7RenderIndex();
+  document.getElementById("detSheet").value="";
+  document.getElementById("detType").value="";
+  document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
+  document.getElementById("pdfReviewResult").textContent="PDF loaded. Use the drawing preview and review tools below.";
+  document.getElementById("phase9PageNumber").value=1;
+  await phase9RenderPage();
+  phase11UpdateStatus();
+  const emptyPages=phase7PageRecords.filter(p=>!p.text.trim()).length;
+  if(emptyPages){
+   phase11Status.textContent="PDF workspace ready. Text could not be extracted from "+emptyPages+" page(s); those pages may be scanned. The PDF preview and title-block selection are still available.";
+  }else{
+   phase11Status.textContent="PDF ready. All "+pdf.numPages+" pages were processed. Select and verify the title block on each page before creating an anonymized copy.";
+  }
+ }catch(err){
+  console.error("ARCH CODE ANALYZER PDF upload error",err);
+  if(!phase9PdfDocument){phase9PdfBytes=null;phase11LoadedFileKey="";}
+  phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
+  phase11Status.textContent="PDF workspace could not finish loading. You can keep the preview open, but title-block selection needs the drawing reader. Details: "+(err.message||String(err));
+  status.textContent="PDF preview opened, but processing stopped: "+(err.message||String(err))+". Try refreshing and uploading again. If it repeats, the PDF may need to be re-saved or optimized.";
+ }
+}
 function runPreliminaryPdfReview(){
  const project = document.getElementById("detProject").value.trim() || "Not identified";
  const sheet = document.getElementById("detSheet").value.trim() || "Not identified";
