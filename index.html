@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 8</title>
+<title>ARCH CODE ANALYZER - Phase 11</title>
 
 <style>
 *{box-sizing:border-box}
@@ -665,8 +665,8 @@ Your detail notes will appear here.
 </div>
 
 <div class="panel" id="phase9MarkupPanel">
-<h2>Phase 9 / Mark Up the Actual PDF</h2>
-<p class="muted">Use the drawing page as the quality-control workspace. Select a page, choose a review category, enter the issue, then click the exact location on the PDF to place a numbered markup. Markups can be exported as a new annotated PDF.</p>
+<h2>Phase 11 / PDF Quality Control & Markup</h2>
+<p class="muted">Use the uploaded drawing itself as the quality-control workspace. Place numbered comments at the exact drawing locations, record suggested corrections, and export an annotated PDF. Automated text screening is intentionally removed from the page; future AI findings will need verified page locations before they are drawn onto the PDF.</p>
 <div class="grid">
 <div><label for="phase9PageNumber">PDF page</label><input id="phase9PageNumber" type="number" min="1" value="1" onchange="phase9RenderPage()"></div>
 <div><label for="phase9Category">Markup category</label><select id="phase9Category"><option>Spelling / drafting</option><option>Cross-reference</option><option>Architectural QC</option><option>Code reference</option><option>Detail refinement</option><option>Coordination</option><option>Dimension / annotation</option></select></div>
@@ -690,22 +690,7 @@ Your detail notes will appear here.
 </div>
 </div>
 
-<div class="panel" id="phase8QcPanel">
-<h2>Phase 8 / Construction Document Quality Control</h2>
-<p class="muted">Review the uploaded construction set for text-quality issues, drawing coordination candidates, cross-reference candidates, and detail-review needs. Automated findings are suggestions for architect verification, not approved corrections.</p>
-<div class="grid">
-<div class="result"><strong>01 / Text & spelling review</strong><br><span class="muted">Find likely misspellings, repeated words, inconsistent terms, and suspicious text fragments.</span></div>
-<div class="result"><strong>02 / Cross-reference review</strong><br><span class="muted">Compare detected sheet/detail references with the uploaded drawing index and sheet candidates.</span></div>
-<div class="result"><strong>03 / Architectural QC prompts</strong><br><span class="muted">Flag items that deserve a coordination check across plans, elevations, sections, schedules, and details.</span></div>
-<div class="result"><strong>04 / Detail research requests</strong><br><span class="muted">Prepare a detail-specific research brief for manufacturer literature, technical references, and applicable code sources.</span></div>
-</div>
-<button onclick="phase8RunLocalQc()">Run document QC screening</button>
-<button class="secondary" onclick="phase8CopyQcReport()">Copy QC findings</button>
-<div class="result" id="phase8QcSummary">Upload a PDF first, then run the preliminary QC screening.</div>
-<div id="phase8QcFindings" style="margin-top:12px"></div>
-<label for="phase8ReviewFocus">Additional review focus</label>
-<textarea id="phase8ReviewFocus" placeholder="Example: Check door schedule against floor plans, verify wall-type references, review roof edge details, and identify inconsistent room names."></textarea>
-</div>
+
 
 <div class="panel">
 <h2>Detected Drawing Information</h2>
@@ -760,7 +745,7 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.8 | Phase 8 QC Prototype
+ARCH CODE ANALYZER | Version 0.11 | PDF Markup QC Workspace
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
