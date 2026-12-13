@@ -823,7 +823,7 @@ Your detail notes will appear here.
 
 <div class="panel" id="phase11AnonymizePanel">
 <h2>Protect Project Information — Title-Block Redaction</h2>
-<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet in the lower drawing workspace by dragging from one corner to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified. The extracted text is retained only for on-page review tools; it is not removed from the original upload.</p>
+<p class="muted">Create a separate anonymized copy before review. Click Select title block, then drag on the LOWER drawing workspace (below this panel) from one corner of the title block to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified. The extracted text is retained only for on-page review tools; it is not removed from the original upload.</p>
 <div class="result" style="border:1px solid #b7791f">
 <strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
 </div>
@@ -1485,41 +1485,52 @@ async function phase9RenderPage(){
  await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
  overlay.onclick=function(ev){if(phase11RedactionMode)return;if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
 
+
  overlay.style.touchAction="none";
+ overlay.style.pointerEvents="auto";
+ overlay.style.position="absolute";
+ overlay.style.zIndex="5";
  overlay.onpointerdown=function(ev){
   if(!phase11RedactionMode)return;
   ev.preventDefault();
-  const r=overlay.getBoundingClientRect();
-  phase11DragStart={x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)),pointerId:ev.pointerId};
+  const rect=overlay.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  const px=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
+  const py=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
+  phase11DragStart={x:px,y:py,pointerId:ev.pointerId};
   try{overlay.setPointerCapture(ev.pointerId);}catch(e){}
+  document.getElementById("phase11Status").textContent="Dragging selection… keep holding and move to the opposite corner of the title block.";
  };
  overlay.onpointermove=function(ev){
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
-  const r=overlay.getBoundingClientRect();
-  const ex=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
-  const ey=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
+  ev.preventDefault();
+  const rect=overlay.getBoundingClientRect();
+  const ex=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
+  const ey=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
   phase9DrawOverlay(pageNum);
   const ctx=overlay.getContext("2d");
   const x=Math.min(phase11DragStart.x,ex)*overlay.width;
   const y=Math.min(phase11DragStart.y,ey)*overlay.height;
   const w=Math.abs(ex-phase11DragStart.x)*overlay.width;
   const h=Math.abs(ey-phase11DragStart.y)*overlay.height;
-  ctx.fillStyle="rgba(220,35,35,.28)";ctx.fillRect(x,y,w,h);
-  ctx.strokeStyle="#e11d48";ctx.lineWidth=Math.max(3,overlay.width/500);ctx.strokeRect(x,y,w,h);
+  ctx.fillStyle="rgba(225,29,72,.30)";
+  ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle="#e11d48";
+  ctx.lineWidth=Math.max(3,overlay.width/500);
+  ctx.strokeRect(x,y,w,h);
  };
  overlay.onpointerup=function(ev){
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
   ev.preventDefault();
-  const r=overlay.getBoundingClientRect();
-  const ex=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
-  const ey=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
+  const rect=overlay.getBoundingClientRect();
+  const ex=Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width));
+  const ey=Math.max(0,Math.min(1,(ev.clientY-rect.top)/rect.height));
   const sx=phase11DragStart.x,sy=phase11DragStart.y;
   phase11DragStart=null;
   const x=Math.min(sx,ex),y=Math.min(sy,ey),w=Math.abs(ex-sx),h=Math.abs(ey-sy);
-  const cssW=w*r.width,cssH=h*r.height;
-  if(cssW<12||cssH<12){
+  if(w*rect.width<12||h*rect.height<12){
    phase9DrawOverlay(pageNum);
-   document.getElementById("phase11Status").textContent="The drag was too small. Start inside one corner of the title block, hold the mouse button, drag across it, then release at the opposite corner.";
+   document.getElementById("phase11Status").textContent="Selection too small. Try again: press at the top-left corner of the title block, drag to its bottom-right corner, and release.";
    return;
   }
   phase11Redactions[pageNum]=[{x,y,w,h}];
@@ -1527,10 +1538,14 @@ async function phase9RenderPage(){
   overlay.style.cursor="crosshair";
   phase9DrawOverlay(pageNum);
   phase11UpdateStatus();
-  document.getElementById("phase11Status").textContent="Selection saved for page "+pageNum+". Check that the red rectangle covers the entire title block. Change pages and repeat for every sheet.";
+  document.getElementById("phase11Status").textContent="Selection saved for page "+pageNum+". Confirm the black/yellow rectangle covers the entire title block. Change the PDF page and repeat for every sheet.";
   try{overlay.releasePointerCapture(ev.pointerId);}catch(e){}
  };
- overlay.onpointercancel=function(){phase11DragStart=null;phase9DrawOverlay(pageNum);document.getElementById("phase11Status").textContent="Selection cancelled. Try dragging again.";};
+ overlay.onpointercancel=function(){
+  phase11DragStart=null;
+  phase9DrawOverlay(pageNum);
+  document.getElementById("phase11Status").textContent="Selection cancelled. Click Select title block again and retry.";
+ };
 
 }
 function phase9DrawOverlay(pageNum){
@@ -1562,12 +1577,19 @@ let phase11DragStart = null;
 
 function phase11StartRedactionSelection(){
  if(!phase9PdfDocument){document.getElementById("phase11Status").textContent="Upload a PDF first.";return;}
+ const pageInput=document.getElementById("phase9PageNumber");
+ const page=Math.max(1,Math.min(phase9PdfDocument.numPages,Number(pageInput.value)||1));
+ pageInput.value=page;
  phase11RedactionMode=true;
  phase9PlacementActive=false;
- const page=Number(document.getElementById("phase9PageNumber").value)||1;
  const overlay=document.getElementById("phase9OverlayCanvas");
+ if(!overlay){document.getElementById("phase11Status").textContent="The lower PDF drawing workspace is not ready. Refresh the page and upload the PDF again.";return;}
  overlay.style.cursor="crosshair";
- document.getElementById("phase11Status").textContent="On the lower drawing preview, press and hold at one corner of the title block, drag to the opposite corner, then release. Page "+page+". A red preview rectangle will appear while you drag.";
+ overlay.style.pointerEvents="auto";
+ overlay.style.touchAction="none";
+ const stage=document.getElementById("phase9CanvasStage");
+ if(stage)stage.scrollIntoView({behavior:"smooth",block:"center"});
+ document.getElementById("phase11Status").textContent="SELECTION MODE ON — use the LOWER drawing preview below. Move to the title block, press and hold the mouse button, drag diagonally across the whole title block, then release. On a phone, press and hold, drag, and release.";
 }
 function phase11ClearCurrentRedaction(){
  const page=Number(document.getElementById("phase9PageNumber").value)||1;
