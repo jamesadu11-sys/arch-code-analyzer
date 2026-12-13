@@ -1244,6 +1244,7 @@ async function handleDrawingUpload(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){document.getElementById("pdfStatus").textContent="Please choose a PDF file.";return;}
  uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
+ phase9PdfDocument=null;phase9PdfBytes=null;phase9Annotations=[];phase9PlacementActive=false;phase9RenderList();
  document.getElementById("pdfStatus").textContent="Loading PDF and reviewing every page...";
  if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
  uploadedPdfUrl=URL.createObjectURL(file);document.getElementById("pdfPreview").src=uploadedPdfUrl;document.getElementById("pdfPreviewWrap").style.display="block";
@@ -1251,7 +1252,13 @@ async function handleDrawingUpload(event){
  try{
   if(!window.pdfjsLib)throw new Error("PDF reading library did not load. Check your internet connection and refresh.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const bytes=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise;phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
+  // Keep an untouched copy for PDF export. PDF.js may transfer/detach the
+  // Uint8Array buffer to its worker, so never reuse the same buffer afterward.
+  const originalBytes=new Uint8Array(await file.arrayBuffer());
+  phase9PdfBytes=originalBytes.slice();
+  const pdfJsBytes=originalBytes.slice();
+  const pdf=await pdfjsLib.getDocument({data:pdfJsBytes}).promise;
+  phase9PdfDocument=pdf;phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
   const pageSummaries=[];
   for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
    const page=await pdf.getPage(pageNo),content=await page.getTextContent();
