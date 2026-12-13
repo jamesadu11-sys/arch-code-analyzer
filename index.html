@@ -676,11 +676,13 @@ function calculateOccupancy(){
 
  const people=Math.ceil(area/factor);
  const raw=area/factor;
+
 document.getElementById('occupantIcons').innerHTML =
-    Array.from(
-        { length: people },
-        () => '<span>👤</span>'
-    ).join('');
+  Array.from(
+    { length: people },
+    () => '<span>👤</span>'
+  ).join('');
+
  result.innerHTML=
  '<strong>Calculated occupant load: '+people+' persons</strong>'+
  '<br>Room: '+room+
