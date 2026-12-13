@@ -297,6 +297,12 @@ nav button{font-size:14px}
 #phase9CanvasStage canvas{touch-action:none}
 #phase11AnonymizePanel .result{line-height:1.55}
 @media(max-width:650px){nav{position:static}nav button{font-size:13px;padding:10px 12px}}
+
+/* CLEAN PDF REVIEW: keep extracted page text internal; do not display page-by-page text cards. */
+#pdfPages { display: none !important; }
+#phase7Details { margin-top: 8px !important; }
+#phase7IndexSummary { font-size: 0.92rem; }
+
 </style>
 </head>
 
@@ -800,7 +806,7 @@ Your detail notes will appear here.
 <section id="pdfreview" class="section">
 <div class="panel">
 <h2>PDF Drawing Review + AI Assistant</h2>
-<p class="muted">Upload a complete architectural construction document set for spelling review, architectural quality control, cross-reference checking, and detail research assistance.</p>
+<p class="muted">Upload your drawing set. Review the PDF, protect the title blocks, then run the set-wide checks.</p>
 <label for="drawingPdf">Upload architectural PDF</label>
 <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
 <div class="result" id="pdfStatus">No drawing uploaded yet.</div>
@@ -816,8 +822,8 @@ Your detail notes will appear here.
 
 
 <div class="panel" id="phase11AnonymizePanel">
-<h2>Phase 11 / Hide Entire Title Blocks</h2>
-<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet in the lower drawing workspace by dragging from one corner to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified.</p>
+<h2>Protect Project Information — Title-Block Redaction</h2>
+<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet in the lower drawing workspace by dragging from one corner to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified. The extracted text is retained only for on-page review tools; it is not removed from the original upload.</p>
 <div class="result" style="border:1px solid #b7791f">
 <strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
 </div>
