@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 11</title>
+<title>ARCH CODE ANALYZER - Integrated Workspace</title>
 
 <style>
 *{box-sizing:border-box}
@@ -149,6 +149,154 @@ footer{
  main{padding:12px}
  .panel{padding:15px}
 }
+
+/* Refined visual system */
+
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#101827;
+ color:#edf2f7;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:26px 18px;
+ background:#172438;
+ border-bottom:1px solid #34445c;
+}
+header h1{font-size:24px;color:#8db9ff;margin:0}
+header p{color:#aab8ca;line-height:1.5}
+main{max-width:1000px;margin:auto;padding:18px}
+.panel{
+ background:#1b293d;
+ border:1px solid #34445c;
+ border-radius:14px;
+ padding:18px;
+ margin-bottom:17px;
+}
+h2{font-size:20px;margin-top:0}
+h3{font-size:16px;color:#9fc5ff;margin-top:22px}
+label{
+ display:block;
+ margin:14px 0 7px;
+ color:#c5d2e3;
+ font-size:14px;
+}
+input,select,textarea{
+ width:100%;
+ padding:13px;
+ background:#101827;
+ border:1px solid #52647d;
+ border-radius:8px;
+ color:white;
+ font-size:16px;
+}
+textarea{min-height:85px;resize:vertical}
+button{
+ padding:12px 16px;
+ border:0;
+ border-radius:8px;
+ background:#3478d4;
+ color:white;
+ font-size:15px;
+ font-weight:bold;
+ margin-top:12px;
+ cursor:pointer;
+}
+button.secondary{background:#263952}
+button.active{background:#3478d4}
+nav{
+ display:flex;
+ gap:8px;
+ overflow-x:auto;
+ padding:4px 0 14px;
+ margin-bottom:8px;
+}
+nav button{white-space:nowrap;margin:0}
+.section{display:none}
+.section.active{display:block}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+}
+.tile{
+ background:#223650;
+ border-radius:10px;
+ padding:16px;
+}
+.tile strong{
+ display:block;
+ color:#9fc5ff;
+ margin-bottom:9px;
+}
+.result{
+ background:#101827;
+ border-radius:9px;
+ padding:15px;
+ margin-top:15px;
+ line-height:1.8;
+ overflow-wrap:anywhere;
+}
+.muted{color:#aab8ca;line-height:1.6}
+table{
+ width:100%;
+ border-collapse:collapse;
+ margin-top:12px;
+}
+th,td{
+ text-align:left;
+ padding:11px 8px;
+ border-bottom:1px solid #34445c;
+ vertical-align:top;
+}
+.notice{
+ background:#263952;
+ border-left:4px solid #8db9ff;
+ padding:13px;
+ border-radius:5px;
+ line-height:1.6;
+ margin-top:14px;
+}
+a{color:#8db9ff}
+footer{
+ text-align:center;
+ color:#899bb1;
+ padding:25px;
+ font-size:12px;
+}
+
+.diagram-shell{background:#101827;border:1px solid #34445c;border-radius:14px;padding:16px}
+.diagram-room{position:relative;width:100%;max-width:700px;aspect-ratio:1.35 / 1;margin:8px auto 0;overflow:hidden;background:#101827;border:1px solid #475569;border-radius:8px}
+.diagram-room-title{position:absolute;z-index:2;top:5%;left:0;width:100%;text-align:center;color:#93c5fd;font-size:clamp(14px,2.5vw,20px);font-weight:bold;overflow-wrap:anywhere}
+.diagram-wall{position:absolute;left:9%;right:9%;top:16%;bottom:18%;border:clamp(4px,1vw,8px) solid #cbd5e1;box-shadow:inset 0 0 0 2px #64748b;background:#172438}
+.diagram-people{position:absolute;z-index:2;top:27%;left:14%;right:14%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1.5vw,12px);justify-items:center;align-items:center;color:#93c5fd;font-size:clamp(16px,3vw,27px)}
+.diagram-egress{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none}
+.diagram-exit-opening{position:absolute;z-index:4;right:8%;bottom:16%;width:12%;height:5%;background:#172438}
+.diagram-door-leaf{position:absolute;z-index:4;right:8%;bottom:16%;width:12%;height:3px;background:#f8fafc;transform-origin:right center;transform:rotate(-90deg)}
+.diagram-route-label{position:absolute;z-index:4;left:10%;bottom:7%;color:#facc15;font-size:clamp(10px,1.8vw,13px);font-weight:bold}
+.diagram-exit-label{position:absolute;z-index:4;right:7%;bottom:5%;color:#93c5fd;font-size:clamp(10px,1.8vw,13px);font-weight:bold}
+.diagram-count{text-align:center;color:#8db9ff;font-weight:bold;margin:14px 0 4px}
+.diagram-note{text-align:center;margin:8px 0 0}
+@media(max-width:480px){.diagram-shell{padding:9px}.diagram-room{aspect-ratio:1.1 / 1}.diagram-people{grid-template-columns:repeat(4,minmax(0,1fr));top:29%}}
+
+@media(max-width:480px){
+ .grid{grid-template-columns:1fr}
+ header h1{font-size:21px}
+ main{padding:12px}
+ .panel{padding:15px}
+}
+
+/* Integrated workspace refinements */
+header{position:relative}
+header strong{display:inline-block;margin-top:5px;color:#9fc5ff;font-size:13px;letter-spacing:.04em}
+nav{position:sticky;top:0;z-index:20;background:#101827;padding:10px 0 14px}
+nav button{font-size:14px}
+.panel h2{letter-spacing:-.02em}
+.panel p{max-width:850px}
+#phase9CanvasStage canvas{touch-action:none}
+#phase11AnonymizePanel .result{line-height:1.55}
+@media(max-width:650px){nav{position:static}nav button{font-size:13px;padding:10px 12px}}
 </style>
 </head>
 
@@ -156,8 +304,8 @@ footer{
 
 <header>
 <h1>ARCH CODE ANALYZER</h1>
-<p>Architectural Code Analysis & Construction Detail Platform</p>
-<strong>Architectural Document QC Workspace | Phase 10</strong>
+<p>Architectural code analysis and drawing review</p>
+<strong>Integrated project workspace</strong>
 </header>
 
 <main>
@@ -657,8 +805,11 @@ Your detail notes will appear here.
 <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
 <div class="result" id="pdfStatus">No drawing uploaded yet.</div>
 <div id="pdfPages" class="grid" style="margin-top:12px"></div>
-<div class="result" id="phase7IndexSummary" style="margin-top:12px">Phase 7: the complete drawing index will appear here after all PDF pages are processed.</div>
+<details id="phase7Details" style="margin-top:12px">
+<summary style="cursor:pointer;font-weight:600;padding:10px 0">Document index and detected sheet candidates (optional)</summary>
+<div class="result" id="phase7IndexSummary" style="margin-top:12px">Document index will appear here after PDF processing.</div>
 <div id="phase7PageIndex" class="grid" style="margin-top:12px"></div>
+</details>
 <div id="pdfPreviewWrap" style="display:none;margin-top:14px">
 <label>PDF preview</label>
 <iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
@@ -666,8 +817,8 @@ Your detail notes will appear here.
 
 
 <div class="panel" id="phase11AnonymizePanel">
-<h2>Phase 11 / Hide Entire Title Blocks</h2>
-<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet by dragging a rectangle over it in the PDF preview. Check every page because title blocks may move or change size. The original upload is never modified.</p>
+<h2>Protect Project Information</h2>
+<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet in the lower drawing workspace by dragging from one corner to the opposite corner. Check every page because title blocks may move or change size. The original upload is never modified.</p>
 <div class="result" style="border:1px solid #b7791f">
 <strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
 </div>
@@ -699,7 +850,7 @@ Your detail notes will appear here.
 <div style="position:relative;width:100%;overflow:auto;background:#e7eaf0;border-radius:10px;padding:8px;margin-top:12px">
 <div id="phase9CanvasStage" style="position:relative;width:max-content;margin:0 auto;display:none">
 <canvas id="phase9PdfCanvas" style="display:block;max-width:100%;height:auto"></canvas>
-<canvas id="phase9OverlayCanvas" style="position:absolute;left:0;top:0;cursor:crosshair;max-width:100%;height:auto"></canvas>
+<canvas id="phase9OverlayCanvas" style="position:absolute;left:0;top:0;cursor:crosshair;max-width:100%;height:auto;touch-action:none;user-select:none"></canvas>
 </div></div>
 <h3 style="margin-top:14px">Markup register</h3>
 <div id="phase9MarkupList" class="result">No PDF markups placed yet.</div>
@@ -708,7 +859,7 @@ Your detail notes will appear here.
 
 
 <div class="panel" id="phase10CrossCheckPanel">
-<h2>Phase 10 / Set-Wide Spelling & Cross-Reference Check</h2>
+<h2>Set-Wide Spelling & Cross-Reference Check</h2>
 <p class="muted">Scan searchable text across the uploaded drawing set. Review likely spelling issues, inconsistent terminology, and sheet references that may not match the drawing index. Select a finding to load it into the PDF markup tool.</p>
 <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
 <button onclick="phase10RunCrossCheck()">Run set-wide check</button>
@@ -716,23 +867,6 @@ Your detail notes will appear here.
 </div>
 <div class="result" id="phase10Summary">Upload a PDF drawing set, then run the set-wide check.</div>
 <div id="phase10Findings" style="margin-top:12px"></div>
-</div>
-
-<div class="panel" id="phase8QcPanel">
-<h2>Phase 8 / Construction Document Quality Control</h2>
-<p class="muted">Review the uploaded construction set for text-quality issues, drawing coordination candidates, cross-reference candidates, and detail-review needs. Automated findings are suggestions for architect verification, not approved corrections.</p>
-<div class="grid">
-<div class="result"><strong>01 / Text & spelling review</strong><br><span class="muted">Find likely misspellings, repeated words, inconsistent terms, and suspicious text fragments.</span></div>
-<div class="result"><strong>02 / Cross-reference review</strong><br><span class="muted">Compare detected sheet/detail references with the uploaded drawing index and sheet candidates.</span></div>
-<div class="result"><strong>03 / Architectural QC prompts</strong><br><span class="muted">Flag items that deserve a coordination check across plans, elevations, sections, schedules, and details.</span></div>
-<div class="result"><strong>04 / Detail research requests</strong><br><span class="muted">Prepare a detail-specific research brief for manufacturer literature, technical references, and applicable code sources.</span></div>
-</div>
-<button onclick="phase8RunLocalQc()">Run document QC screening</button>
-<button class="secondary" onclick="phase8CopyQcReport()">Copy QC findings</button>
-<div class="result" id="phase8QcSummary">Upload a PDF first, then run the preliminary QC screening.</div>
-<div id="phase8QcFindings" style="margin-top:12px"></div>
-<label for="phase8ReviewFocus">Additional review focus</label>
-<textarea id="phase8ReviewFocus" placeholder="Example: Check door schedule against floor plans, verify wall-type references, review roof edge details, and identify inconsistent room names."></textarea>
 </div>
 
 <div class="panel">
@@ -1345,8 +1479,10 @@ async function phase9RenderPage(){
  phase9Viewport=viewport;document.getElementById("phase9CanvasStage").style.display="block";
  await page.render({canvasContext:ctx,viewport}).promise;phase9DrawOverlay(pageNum);
  overlay.onclick=function(ev){if(phase11RedactionMode)return;if(!phase9PlacementActive)return;const r=overlay.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const note=document.getElementById("phase9Note").value.trim();phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";};
- overlay.onpointerdown=function(ev){if(!phase11RedactionMode)return;ev.preventDefault();const r=overlay.getBoundingClientRect();phase11DragStart={x:(ev.clientX-r.left)/r.width,y:(ev.clientY-r.top)/r.height};overlay.setPointerCapture(ev.pointerId);};
- overlay.onpointerup=function(ev){if(!phase11RedactionMode||!phase11DragStart)return;const r=overlay.getBoundingClientRect();const end={x:(ev.clientX-r.left)/r.width,y:(ev.clientY-r.top)/r.height};const x=Math.max(0,Math.min(phase11DragStart.x,end.x)),y=Math.max(0,Math.min(phase11DragStart.y,end.y));const w=Math.min(1,Math.abs(end.x-phase11DragStart.x)),h=Math.min(1,Math.abs(end.y-phase11DragStart.y));phase11DragStart=null;if(w<0.005||h<0.005){document.getElementById("phase11Status").textContent="Selection was too small. Drag across the full title block.";return;}if(!phase11Redactions[pageNum])phase11Redactions[pageNum]=[];phase11Redactions[pageNum]=[{x,y,w,h}];phase11RedactionMode=false;overlay.style.cursor="crosshair";phase9DrawOverlay(pageNum);phase11UpdateStatus();document.getElementById("phase11Status").textContent="Title block area selected on page "+pageNum+". Review the preview carefully, then move to the next page.";};
+ overlay.onpointerdown=function(ev){if(!phase11RedactionMode)return;ev.preventDefault();const r=overlay.getBoundingClientRect(),clamp=v=>Math.max(0,Math.min(1,v));phase11DragStart={x:clamp((ev.clientX-r.left)/r.width),y:clamp((ev.clientY-r.top)/r.height)};try{overlay.setPointerCapture(ev.pointerId);}catch(e){}};
+ overlay.onpointermove=function(ev){if(!phase11RedactionMode||!phase11DragStart)return;const r=overlay.getBoundingClientRect(),clamp=v=>Math.max(0,Math.min(1,v)),ex=clamp((ev.clientX-r.left)/r.width),ey=clamp((ev.clientY-r.top)/r.height);phase9DrawOverlay(pageNum);const ctx=overlay.getContext("2d"),x=Math.min(phase11DragStart.x,ex)*overlay.width,y=Math.min(phase11DragStart.y,ey)*overlay.height,w=Math.abs(ex-phase11DragStart.x)*overlay.width,h=Math.abs(ey-phase11DragStart.y)*overlay.height;ctx.fillStyle="rgba(220,35,35,.30)";ctx.fillRect(x,y,w,h);ctx.strokeStyle="#ff2424";ctx.lineWidth=Math.max(4,overlay.width/400);ctx.strokeRect(x,y,w,h);};
+ overlay.onpointerup=function(ev){if(!phase11RedactionMode||!phase11DragStart)return;const r=overlay.getBoundingClientRect(),clamp=v=>Math.max(0,Math.min(1,v)),ex=clamp((ev.clientX-r.left)/r.width),ey=clamp((ev.clientY-r.top)/r.height),x=Math.min(phase11DragStart.x,ex),y=Math.min(phase11DragStart.y,ey),w=Math.abs(ex-phase11DragStart.x),h=Math.abs(ey-phase11DragStart.y);phase11DragStart=null;if(w*overlay.width<3||h*overlay.height<3){phase9DrawOverlay(pageNum);document.getElementById("phase11Status").textContent="Selection too small. Start at one corner of the title block and drag to the opposite corner.";return;}phase11Redactions[pageNum]=[{x,y,w,h}];phase11RedactionMode=false;overlay.style.cursor="crosshair";phase9DrawOverlay(pageNum);phase11UpdateStatus();document.getElementById("phase11Status").textContent="Title block selected on page "+pageNum+". Confirm the red rectangle covers the complete title block.";};
+ overlay.onpointercancel=function(){phase11DragStart=null;phase9DrawOverlay(pageNum);};
 }
 function phase9DrawOverlay(pageNum){
  const c=document.getElementById("phase9OverlayCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);
@@ -1382,7 +1518,7 @@ function phase11StartRedactionSelection(){
  const page=Number(document.getElementById("phase9PageNumber").value)||1;
  const overlay=document.getElementById("phase9OverlayCanvas");
  overlay.style.cursor="crosshair";
- document.getElementById("phase11Status").textContent="Selection mode is active for page "+page+". Drag a rectangle around the ENTIRE title block, including logo, project information, sheet number/title, dates, signatures, and revision information.";
+ document.getElementById("phase11Status").textContent="Drag diagonally around the complete title block on page "+page+". A red preview rectangle will appear while you drag.";
 }
 function phase11ClearCurrentRedaction(){
  const page=Number(document.getElementById("phase9PageNumber").value)||1;
