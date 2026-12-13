@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Phase 4</title>
+<title>ARCH CODE ANALYZER - Phase 6</title>
 
 <style>
 *{box-sizing:border-box}
@@ -157,7 +157,7 @@ footer{
 <header>
 <h1>ARCH CODE ANALYZER</h1>
 <p>Architectural Code Analysis & Construction Detail Platform</p>
-<strong>Professional Study Workspace | Phase 4</strong>
+<strong>Professional Study Workspace | Phase 5</strong>
 </header>
 
 <main>
@@ -211,6 +211,7 @@ Construction: Type II-B
 <button onclick="show('egress',this)">Egress</button>
 <button onclick="show('area',this)">Area & Height</button>
 <button onclick="show('details',this)">Details</button>
+<button onclick="show('pdfreview',this)">PDF + AI Review</button>
 </nav>
 
 <!-- DASHBOARD -->
@@ -409,6 +410,10 @@ adopted code. This worksheet does not determine compliance.
  <div><label for="newRoomArea">Area (SF)</label><input id="newRoomArea" type="number" min="0.01" step="0.01" placeholder="Example: 1201"></div>
  <div><label for="newRoomFactor">Factor (SF/person)</label><input id="newRoomFactor" type="number" min="0.01" step="0.01" placeholder="Verified factor"></div>
  <div><label for="newRoomBasis">Area basis</label><select id="newRoomBasis"><option>Net</option><option>Gross</option><option>Verify</option></select></div>
+ <div><label for="newRoomWidth">Room width (ft)</label><input id="newRoomWidth" type="number" min="1" step="0.1" placeholder="Example: 30"></div>
+ <div><label for="newRoomDepth">Room depth (ft)</label><input id="newRoomDepth" type="number" min="1" step="0.1" placeholder="Example: 20"></div>
+ <div><label for="newRoomDoor">Door clear width (in)</label><input id="newRoomDoor" type="number" min="1" step="0.5" placeholder="Example: 36"></div>
+ <div><label for="newRoomDoorSide">Door wall</label><select id="newRoomDoorSide"><option value="bottom">Bottom</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option></select></div>
 </div>
 <div class="action-row">
  <button type="button" onclick="addRoomToSchedule()">Add Room</button>
@@ -425,6 +430,10 @@ adopted code. This worksheet does not determine compliance.
 <tbody id="roomScheduleBody"><tr><td colspan="6">No rooms added yet.</td></tr></tbody>
 </table>
 </div>
+<h3>Combined Multi-Room Schematic</h3>
+<p class="field-help">Rooms added to the schedule appear together below. This is a not-to-scale block diagram, not a measured CAD floor plan. Door positions and connecting egress route are schematic.</p>
+<div id="multiRoomPlan" class="diagram-room" style="max-width:760px;aspect-ratio:1.5/1;min-height:220px;display:flex;align-items:center;justify-content:center;color:#aab8ca;">Add rooms to generate the combined schematic.</div>
+<p class="field-help">The schematic places rooms in a visual arrangement and displays occupant counts. It does not establish actual adjacency, exit access, exit separation, or a compliant path.</p>
 <p class="field-help">Schedule totals are arithmetic sums only. Confirm whether spaces are separate, accessory, mixed, or part of a larger function before using a combined building occupant load.</p>
 <div class="result" id="roomScheduleResult" aria-live="polite">Add a room to begin the schedule.</div>
 </div>
@@ -469,11 +478,16 @@ Preliminary arithmetic capacity worksheet.
 </div>
 <h3>Travel Distance and Common Path</h3>
 <div class="input-grid">
- <div><label for="actualTravel">Actual exit access travel distance (feet)</label><input type="number" id="actualTravel" min="0" step="0.1" placeholder="Measured on plan"></div>
+ <div><label for="actualTravel">Exit access travel distance (ft)</label><input type="number" id="actualTravel" min="0" step="0.1" placeholder="Measured along route"></div>
  <div><label for="travelLimit">Applicable travel distance limit (feet)</label><input type="number" id="travelLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
- <div><label for="actualCommonPath">Actual common path (feet)</label><input type="number" id="actualCommonPath" min="0" step="0.1" placeholder="Measured on plan"></div>
+ <div><label for="actualCommonPath">Common path of egress travel (ft)</label><input type="number" id="actualCommonPath" min="0" step="0.1" placeholder="Until paths diverge"></div>
  <div><label for="commonPathLimit">Applicable common path limit (feet)</label><input type="number" id="commonPathLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
 </div>
+<div class="input-grid">
+ <div><label for="routeMeasurement">Travel measurement method</label><select id="routeMeasurement"><option value="centerline">Along path centerline</option><option value="straight">Straight-line estimate (not suitable as final measurement)</option><option value="other">Other / documented method</option></select></div>
+ <div><label for="sprinklerCondition">Sprinkler condition</label><select id="sprinklerCondition"><option value="unknown">Not verified</option><option value="yes">Fully sprinklered (verify criteria)</option><option value="no">Not fully sprinklered</option></select></div>
+</div>
+<p class="field-help"><strong>Measurement reminder:</strong> Exit access travel distance is measured along the actual, unobstructed path of travel from the most remote point to the entrance to an exit, subject to the applicable code's measurement rules. Common path is the portion of exit access travel where occupants have only one direction/route choice before reaching a point where two separate paths are available. Confirm exact definitions and measurement rules in the adopted code.</p>
 <p class="field-help">Enter limits only after checking occupancy, sprinkler status, building conditions, adopted code edition and amendments. The tool does not select code limits automatically.</p>
 
 <button onclick="calculateEgress()">Calculate Preliminary Egress Checks</button>
@@ -633,6 +647,54 @@ Your detail notes will appear here.
 
 </section>
 
+
+<!-- PHASE 6: PDF + AI REVIEW -->
+<section id="pdfreview" class="section">
+<div class="panel">
+<h2>PDF Drawing Review + AI Assistant</h2>
+<p class="muted">Upload a PDF drawing set, inspect the pages, extract searchable drawing text, review detected information, and prepare an AI-assisted report.</p>
+<label for="drawingPdf">Upload architectural PDF</label>
+<input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
+<div class="result" id="pdfStatus">No drawing uploaded yet.</div>
+<div id="pdfPages" class="grid" style="margin-top:12px"></div>
+<div id="pdfPreviewWrap" style="display:none;margin-top:14px">
+<label>PDF preview</label>
+<iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
+</div>
+</div>
+
+<div class="panel">
+<h2>Detected Drawing Information</h2>
+<p class="muted">Text extraction is a first pass. It does not reliably recognize every symbol, dimension, wall, door, or graphical line. Confirm or correct the information before using it in calculations.</p>
+<div class="grid">
+<div><label>Project / drawing title</label><input id="detProject" placeholder="Detected or enter project title"></div>
+<div><label>Sheet number</label><input id="detSheet" placeholder="Example: A-101"></div>
+<div><label>Likely drawing type</label><select id="detType"><option value="">Select / confirm</option><option>Floor plan</option><option>Life-safety plan</option><option>Reflected ceiling plan</option><option>Building section</option><option>Elevation</option><option>Other / unclear</option></select></div>
+<div><label>Scale shown on drawing</label><input id="detScale" placeholder="Example: 1/8 inch = 1 foot"></div>
+</div>
+<label>Rooms / spaces identified (confirm manually)</label>
+<textarea id="detRooms" placeholder="Example: Train Control Room; Electrical Room; Corridor; Storage Room"></textarea>
+<label>Doors, stairs, exits, and route notes (confirm manually)</label>
+<textarea id="detEgress" placeholder="Enter detected or manually verified doors, stairs, exits, corridors, and egress route observations"></textarea>
+<label>Dimensions and other extracted notes</label>
+<textarea id="detDimensions" placeholder="Extracted PDF text and dimensions will appear here. Verify against the drawing scale and dimension strings."></textarea>
+<button onclick="runPreliminaryPdfReview()">Generate Preliminary Review</button>
+<button class="secondary" onclick="copyPdfReview()">Copy Review Text</button>
+<div class="result" id="pdfReviewResult">Upload a PDF and review the extracted information to begin.</div>
+</div>
+
+<div class="panel">
+<h2>AI Analysis Connection</h2>
+<p class="muted">The website must send drawing information to a secure backend that calls the AI service. Never paste an AI API key into this page or GitHub HTML.</p>
+<label for="aiEndpoint">Your secure backend URL (when configured)</label>
+<input id="aiEndpoint" type="url" placeholder="https://your-secure-backend.example/analyze">
+<label for="aiInstructions">Additional review instructions</label>
+<textarea id="aiInstructions" placeholder="Example: Review occupant load, exit access travel distance, common path, door clear width, and applicable NYC/NJ code references. Identify missing information."></textarea>
+<button onclick="requestAiDrawingReview()">Send Confirmed Information for AI Review</button>
+<div class="result" id="aiReviewResult">AI connection not configured. Local PDF text extraction and preliminary review can still be used.</div>
+</div>
+</section>
+
 <!-- VERIFICATION -->
 <div class="panel">
 <h2>Code Verification Notice</h2>
@@ -654,9 +716,10 @@ Official NYC Building Code Resources
 </main>
 
 <footer>
-ARCH CODE ANALYZER | Version 0.3 | Phase 4 Prototype
+ARCH CODE ANALYZER | Version 0.4 | Phase 6 Prototype
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 
 // NAVIGATION
@@ -861,6 +924,7 @@ function calculateEgress(){
   '<br>Verified width factor entered: '+factor+' in/person'+
   '<br>Arithmetic required width: '+requiredWidth.toFixed(2)+' in'+
   '<br>Width comparison: <strong class="'+(capacity>=people?'status-good':'status-warn')+'">'+(capacity>=people?'Capacity meets entered arithmetic comparison':'Capacity is below entered arithmetic comparison')+'</strong>'+
+  '<br>Travel measurement method: '+escapeHTML(document.getElementById('routeMeasurement').selectedOptions[0].text)+'<br>Sprinkler condition entered: '+escapeHTML(document.getElementById('sprinklerCondition').selectedOptions[0].text)+
   checks.join('')+
   '<hr><small>These are arithmetic screening checks, not a code-compliance determination. Exit count, exit separation, travel distance, common path and width factors depend on the applicable adopted code, occupancy, sprinkler protection, building configuration, exceptions and amendments. Verify all criteria and measurements independently.</small>';
 }
@@ -946,31 +1010,35 @@ function analyzeCode(){
  '<br>6. Confirm applicable code amendments.';
 }
 
-// MULTI-ROOM OCCUPANT LOAD SCHEDULE
+// MULTI-ROOM OCCUPANT LOAD SCHEDULE + COMBINED SCHEMATIC
 let roomSchedule=[];
 function addRoomToSchedule(){
  const name=document.getElementById('newRoomName').value.trim();
  const areaText=document.getElementById('newRoomArea').value.trim();
  const factorText=document.getElementById('newRoomFactor').value.trim();
+ const widthText=document.getElementById('newRoomWidth').value.trim();
+ const depthText=document.getElementById('newRoomDepth').value.trim();
+ const doorText=document.getElementById('newRoomDoor').value.trim();
  const area=Number(areaText),factor=Number(factorText);
+ const width=widthText===''?null:Number(widthText),depth=depthText===''?null:Number(depthText),door=doorText===''?null:Number(doorText);
  const result=document.getElementById('roomScheduleResult');
  if(!name||areaText===''||factorText===''||!Number.isFinite(area)||!Number.isFinite(factor)||area<=0||factor<=0){
   result.textContent='Enter a room name, positive area and positive verified occupant load factor.';
   return;
  }
- roomSchedule.push({name,area,factor,basis:document.getElementById('newRoomBasis').value});
+ if((widthText!==''&&(!Number.isFinite(width)||width<=0))||(depthText!==''&&(!Number.isFinite(depth)||depth<=0))||(doorText!==''&&(!Number.isFinite(door)||door<=0))){
+  result.textContent='Room dimensions and door width must be positive numbers when entered.';
+  return;
+ }
+ roomSchedule.push({name,area,factor,basis:document.getElementById('newRoomBasis').value,width,depth,door,doorSide:document.getElementById('newRoomDoorSide').value});
  renderRoomSchedule();
- document.getElementById('newRoomName').value='';
- document.getElementById('newRoomArea').value='';
- document.getElementById('newRoomFactor').value='';
+ ['newRoomName','newRoomArea','newRoomFactor','newRoomWidth','newRoomDepth','newRoomDoor'].forEach(id=>document.getElementById(id).value='');
 }
 function removeScheduledRoom(index){
  if(!Number.isInteger(index)||index<0||index>=roomSchedule.length)return;
  roomSchedule.splice(index,1);renderRoomSchedule();
 }
-function clearRoomSchedule(){
- roomSchedule=[];renderRoomSchedule();
-}
+function clearRoomSchedule(){roomSchedule=[];renderRoomSchedule();}
 function renderRoomSchedule(){
  const body=document.getElementById('roomScheduleBody');
  const count=roomSchedule.length;
@@ -982,13 +1050,40 @@ function renderRoomSchedule(){
  if(!count){
   body.innerHTML='<tr><td colspan="6">No rooms added yet.</td></tr>';
   document.getElementById('roomScheduleResult').textContent='Add a room to begin the schedule.';
+  document.getElementById('multiRoomPlan').innerHTML='Add rooms to generate the combined schematic.';
   return;
  }
  body.innerHTML=roomSchedule.map((r,i)=>{
   const load=Math.ceil(r.area/r.factor);
-  return '<tr><td>'+escapeHTML(r.name)+'</td><td>'+r.area.toLocaleString()+' SF</td><td>'+escapeHTML(r.basis)+'</td><td>'+r.factor+' SF/person</td><td><strong>'+load+'</strong></td><td><button type="button" class="secondary" onclick="removeScheduledRoom('+i+')">Remove</button></td></tr>';
+  const dims=r.width&&r.depth?(r.width+' × '+r.depth+' ft'):'Not entered';
+  return '<tr><td>'+escapeHTML(r.name)+'<br><small>'+dims+'</small></td><td>'+r.area.toLocaleString()+' SF</td><td>'+escapeHTML(r.basis)+'</td><td>'+r.factor+' SF/person</td><td><strong>'+load+'</strong></td><td><button type="button" class="secondary" onclick="removeScheduledRoom('+i+')">Remove</button></td></tr>';
  }).join('');
  document.getElementById('roomScheduleResult').innerHTML='<strong>Preliminary schedule total: '+people+' occupants</strong><br>Combined entered area: '+area.toLocaleString(undefined,{maximumFractionDigits:2})+' SF<br>Rooms included: '+count+'<br><small>Each room load is rounded up individually before summing. Confirm the governing code methodology and whether the spaces should be evaluated independently or together.</small>';
+ drawCombinedRoomPlan();
+}
+function drawCombinedRoomPlan(){
+ const host=document.getElementById('multiRoomPlan');
+ if(!roomSchedule.length){host.textContent='Add rooms to generate the combined schematic.';return;}
+ const cols=Math.min(3,Math.ceil(Math.sqrt(roomSchedule.length)));
+ const rows=Math.ceil(roomSchedule.length/cols);
+ const cellW=90,cellH=76,gap=8,pad=8;
+ const width=pad*2+cols*cellW+(cols-1)*gap;
+ const height=pad*2+rows*cellH+(rows-1)*gap+16;
+ let shapes='';
+ roomSchedule.forEach((r,i)=>{
+  const col=i%cols,row=Math.floor(i/cols),x=pad+col*(cellW+gap),y=pad+row*(cellH+gap);
+  const load=Math.ceil(r.area/r.factor);
+  const name=escapeHTML(r.name.length>18?r.name.slice(0,17)+'…':r.name);
+  const nx=Math.min(load,12),dots=Array.from({length:nx},(_,j)=>`<circle cx="${x+12+(j%6)*11}" cy="${y+34+Math.floor(j/6)*10}" r="2.2" fill="#60a5fa"/>`).join('');
+  const dim=r.width&&r.depth?`${r.width}′ × ${r.depth}′`:'Dimensions not entered';
+  const door=r.door?`Door ${r.door}″ · ${r.doorSide}`:'Door not entered';
+  shapes+=`<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="1" fill="#172438" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="${x+5}" y="${y+11}" fill="#f8fafc" font-size="5.2" font-weight="bold">${name}</text>
+  <text x="${x+5}" y="${y+21}" fill="#cbd5e1" font-size="4.6">${load} occupants · ${r.area} SF</text>
+  <text x="${x+5}" y="${y+60}" fill="#94a3b8" font-size="4.2">${dim}</text>
+  <text x="${x+5}" y="${y+68}" fill="#94a3b8" font-size="3.8">${door}</text>${dots}`;
+ });
+ host.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Combined schematic showing ${roomSchedule.length} rooms and their occupant loads" style="width:100%;height:auto;max-height:520px"><text x="${width/2}" y="6" text-anchor="middle" fill="#facc15" font-size="5">MULTI-ROOM OCCUPANCY SCHEMATIC · NOT TO SCALE</text>${shapes}</svg>`;
 }
 
 // CONSTRUCTION DETAIL NOTES
@@ -1012,6 +1107,139 @@ function escapeHTML(value){
  return value.replace(/[&<>"']/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
  });
+}
+
+
+// PHASE 6 PDF + AI REVIEW
+let uploadedPdfText = "";
+let uploadedPdfName = "";
+let uploadedPdfUrl = "";
+let latestPdfReview = "";
+
+async function handleDrawingUpload(event){
+ const file = event.target.files && event.target.files[0];
+ if(!file) return;
+ if(file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")){
+  document.getElementById("pdfStatus").textContent = "Please choose a PDF file.";
+  return;
+ }
+ uploadedPdfName = file.name;
+ uploadedPdfText = "";
+ document.getElementById("pdfStatus").textContent = "Loading PDF and extracting selectable text...";
+ if(uploadedPdfUrl) URL.revokeObjectURL(uploadedPdfUrl);
+ uploadedPdfUrl = URL.createObjectURL(file);
+ document.getElementById("pdfPreview").src = uploadedPdfUrl;
+ document.getElementById("pdfPreviewWrap").style.display = "block";
+ document.getElementById("pdfPages").innerHTML = "";
+ try{
+  if(!window.pdfjsLib) throw new Error("PDF reading library did not load. Check your internet connection and refresh the page.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const bytes = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:bytes}).promise;
+  let pageSummaries = [];
+  for(let pageNo=1; pageNo<=pdf.numPages; pageNo++){
+   const page = await pdf.getPage(pageNo);
+   const content = await page.getTextContent();
+   const text = content.items.map(item=>item.str).filter(Boolean).join(" ");
+   uploadedPdfText += "\n\n--- PAGE " + pageNo + " ---\n" + text;
+   pageSummaries.push("Page " + pageNo + ": " + (text.trim() ? text.trim().slice(0,180) : "[No selectable text detected; may be a scanned image]"));
+  }
+  document.getElementById("pdfStatus").textContent = file.name + " | " + pdf.numPages + " page(s) | " + uploadedPdfText.length + " extracted characters.";
+  document.getElementById("pdfPages").innerHTML = pageSummaries.map((p,i)=>'<div class="result"><strong>'+escapeHTML(p.split(":")[0])+'</strong><br>'+escapeHTML(p.slice(p.indexOf(":")+1))+'</div>').join("");
+  document.getElementById("detDimensions").value = uploadedPdfText.slice(0,18000);
+  const sheetMatch = uploadedPdfText.match(/\b([A-Z]{1,3}[- ]?\d{2,4}[A-Z]?)\b/);
+  if(sheetMatch && !document.getElementById("detSheet").value) document.getElementById("detSheet").value = sheetMatch[1];
+  const typeText = uploadedPdfText.toLowerCase();
+  if(typeText.includes("life safety") || typeText.includes("egress plan")) document.getElementById("detType").value = "Life-safety plan";
+  else if(typeText.includes("floor plan")) document.getElementById("detType").value = "Floor plan";
+  document.getElementById("pdfReviewResult").textContent = "PDF loaded. Review the extracted text and confirm the drawing information before generating a report.";
+ }catch(err){
+  document.getElementById("pdfStatus").textContent = "Could not read this PDF: " + err.message + ". Scanned PDFs may require OCR in a future backend-enabled version.";
+ }
+}
+
+function runPreliminaryPdfReview(){
+ const project = document.getElementById("detProject").value.trim() || "Not identified";
+ const sheet = document.getElementById("detSheet").value.trim() || "Not identified";
+ const type = document.getElementById("detType").value || "Not confirmed";
+ const scale = document.getElementById("detScale").value.trim() || "Not confirmed";
+ const rooms = document.getElementById("detRooms").value.trim() || "No rooms confirmed";
+ const egress = document.getElementById("detEgress").value.trim() || "No egress elements confirmed";
+ const dimensions = document.getElementById("detDimensions").value.trim();
+ const flags = [];
+ if(!document.getElementById("detScale").value.trim()) flags.push("Drawing scale has not been confirmed.");
+ if(!document.getElementById("detRooms").value.trim()) flags.push("Room names and boundaries need manual confirmation.");
+ if(!document.getElementById("detEgress").value.trim()) flags.push("Doors, stairs, exits, and egress paths need manual confirmation.");
+ if(!dimensions) flags.push("No selectable PDF text was extracted. The PDF may be scanned or image-only.");
+ const report = [
+ "ARCH CODE ANALYZER — PRELIMINARY PDF REVIEW",
+ "Drawing file: " + (uploadedPdfName || "No PDF uploaded"),
+ "Project/title: " + project,
+ "Sheet: " + sheet,
+ "Drawing type: " + type,
+ "Scale: " + scale,
+ "",
+ "CONFIRMED ROOMS / SPACES",
+ rooms,
+ "",
+ "CONFIRMED EGRESS OBSERVATIONS",
+ egress,
+ "",
+ "REVIEW FLAGS",
+ flags.length ? flags.map(x=>"• "+x).join("\n") : "• No missing confirmation fields detected by this basic checklist. This does not establish code compliance.",
+ "",
+ "EXTRACTED DRAWING TEXT (preview)",
+ dimensions.slice(0,5000),
+ "",
+ "NEXT CHECKS",
+ "1. Confirm room boundaries, room uses, and floor areas.",
+ "2. Confirm door clear widths, swings, exit locations, stairs, and route geometry.",
+ "3. Confirm scale and dimensions using the original drawing.",
+ "4. Select the governing jurisdiction, adopted code edition, occupancy, construction type, and sprinkler conditions.",
+ "5. Run the relevant occupancy and egress calculations and verify each cited code provision."
+ ].join("\n");
+ latestPdfReview = report;
+ document.getElementById("pdfReviewResult").textContent = report;
+}
+
+function copyPdfReview(){
+ if(!latestPdfReview){ runPreliminaryPdfReview(); }
+ if(navigator.clipboard && navigator.clipboard.writeText){
+  navigator.clipboard.writeText(latestPdfReview).then(()=>{document.getElementById("pdfReviewResult").textContent += "\n\nReview copied to clipboard.";}).catch(()=>{document.getElementById("pdfReviewResult").textContent += "\n\nClipboard access unavailable; select and copy the report text.";});
+ }else{
+  document.getElementById("pdfReviewResult").textContent += "\n\nClipboard access unavailable; select and copy the report text.";
+ }
+}
+
+async function requestAiDrawingReview(){
+ const endpoint = document.getElementById("aiEndpoint").value.trim();
+ const output = document.getElementById("aiReviewResult");
+ if(!uploadedPdfName){ output.textContent = "Upload a PDF first."; return; }
+ if(!latestPdfReview) runPreliminaryPdfReview();
+ if(!endpoint){ output.textContent = "The PDF workflow is ready, but AI is not connected yet. Add a secure backend URL after deploying the backend. Do not enter an API key here."; return; }
+ try{
+  new URL(endpoint);
+ }catch(e){ output.textContent = "Enter a valid HTTPS backend URL."; return; }
+ if(!endpoint.startsWith("https://")){ output.textContent = "For security, the AI backend URL must use HTTPS."; return; }
+ output.textContent = "Sending confirmed drawing information to the secure backend...";
+ try{
+  const response = await fetch(endpoint,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    fileName:uploadedPdfName,
+    extractedText:uploadedPdfText.slice(0,60000),
+    confirmed:{project:document.getElementById("detProject").value,sheet:document.getElementById("detSheet").value,drawingType:document.getElementById("detType").value,scale:document.getElementById("detScale").value,rooms:document.getElementById("detRooms").value,egress:document.getElementById("detEgress").value,dimensions:document.getElementById("detDimensions").value},
+    instructions:document.getElementById("aiInstructions").value,
+    preliminaryReview:latestPdfReview
+   })
+  });
+  if(!response.ok) throw new Error("Backend returned HTTP " + response.status);
+  const data = await response.json();
+  output.textContent = typeof data.report === "string" ? data.report : JSON.stringify(data,null,2);
+ }catch(err){
+  output.textContent = "AI request failed: " + err.message + ". Confirm the backend is deployed, accepts this request format, and allows this website through CORS.";
+ }
 }
 
 loadProject();
