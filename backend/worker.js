@@ -85,7 +85,10 @@ function buildPrompt(b) {
 export default {
   async fetch(request, env) {
     // Tolerate a key pasted with spaces, line breaks or quote marks around it.
-    const apiKey = String(env.ANTHROPIC_API_KEY || "").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
+    const rawKey = String(env.ANTHROPIC_API_KEY || "");
+    // If extra text was pasted with the key (e.g. "export ANTHROPIC_API_KEY=sk-ant-api..."), use just the key.
+    const found = rawKey.match(/sk-ant-api\d*-[A-Za-z0-9_-]+/);
+    const apiKey = found ? found[0] : rawKey.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
     const origin = request.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "https://jamesadu11-sys.github.io").split(",").map(s => s.trim()).filter(Boolean);
     const cors = {
@@ -95,7 +98,7 @@ export default {
       "Vary": "Origin"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!apiKey, apiKeyLooksLikeAnApiKey: apiKey.startsWith("sk-ant-api"), apiKeyLength: apiKey.length, allowedOrigins: allowed }, 200, cors);
+    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!apiKey, apiKeyLooksLikeAnApiKey: apiKey.startsWith("sk-ant-api"), apiKeyLength: apiKey.length, extraTextRemoved: !!found && found[0] !== rawKey.trim(), allowedOrigins: allowed }, 200, cors);
     if (request.method !== "POST") return json({ message: "Use POST." }, 405, cors);
     if (!apiKey) return json({ message: "The ANTHROPIC_API_KEY secret is not set on the Worker." }, 500, cors);
     if (allowed.length && !allowed.includes(origin)) return json({ message: "This site is not allowed to use the backend." }, 403, cors);
