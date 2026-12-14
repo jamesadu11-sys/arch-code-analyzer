@@ -1,0 +1,134 @@
+// ARCH CODE ANALYZER — AI sheet review backend (Cloudflare Worker).
+// The website sends one rendered sheet image plus its text; Claude returns findings with pixel boxes.
+// The Anthropic API key lives only here, as a Worker secret.
+import Anthropic from "@anthropic-ai/sdk";
+
+const CATEGORIES = ["egress_life_safety", "accessibility", "fire_rating", "structural", "mep", "plumbing_fixtures",
+  "cross_sheet_reference", "keynote", "schedule_tag", "title_block", "specification", "missing_information", "drafting"];
+
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["findings"],
+  properties: {
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["category", "severity", "issue", "detail", "code_reference", "confidence", "has_location", "box"],
+        properties: {
+          category: { type: "string", enum: CATEGORIES },
+          severity: { type: "string", enum: ["Critical", "Major", "Minor", "Info"] },
+          issue: { type: "string", description: "One sentence: what is wrong." },
+          detail: { type: "string", description: "Evidence seen on the sheet and the suggested correction." },
+          code_reference: { type: "string", description: "Code section or spec section, or empty string if not certain." },
+          confidence: { type: "string", enum: ["High", "Medium", "Low"] },
+          has_location: { type: "boolean" },
+          box: {
+            type: "object",
+            additionalProperties: false,
+            required: ["x", "y", "w", "h"],
+            description: "Pixel box on the provided image (origin top-left). Zeros when has_location is false.",
+            properties: { x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" } }
+          }
+        }
+      }
+    }
+  }
+};
+
+const SYSTEM = `You are a senior architectural plan reviewer doing a first-pass code and coordination check of one sheet from a construction document set. You get an image of the sheet, its extracted text, the list of sheets in the set, and any project specification sections the sheet refers to.
+
+Check three things:
+1. The sheet against building codes: means of egress, accessibility, fire-resistance ratings, and structural and MEP requirements, for the stated jurisdiction and code edition.
+2. The sheet against the project specification excerpts provided.
+3. The sheet against the rest of the set: callouts that point to sheets not in the sheet list, keynotes missing from the legend, tags that don't match schedules, and missing or conflicting information.
+
+Use the image for graphical information (callout bubbles, tags, door swings, dimension strings, rated wall hatching) and the extracted text for exact wording.
+
+Rules:
+- Report only issues you can see evidence of on this sheet. A plan reviewer will read every finding, so prefer fewer, well-supported findings; return at most 25.
+- Skip anything listed under "Already found by local checks".
+- Put a section in code_reference only when you are confident of the section number in the named code; otherwise leave it empty and describe the requirement in words.
+- For each finding with a location, give a tight pixel bounding box on the provided image around the evidence.
+- Severity: Critical = life-safety or a likely permit rejection; Major = code or coordination error that needs a drawing change; Minor = clarity or drafting; Info = worth confirming.`;
+
+function json(data, status, headers) {
+  return new Response(JSON.stringify(data), { status, headers: { ...headers, "Content-Type": "application/json" } });
+}
+
+function buildPrompt(b) {
+  const lines = [
+    `Project: ${b.project?.name || "not given"}`,
+    `Jurisdiction: ${b.project?.jurisdiction || "not given"} · Code edition: ${b.project?.codeEdition || "not given"} · Construction type: ${b.project?.constructionType || "not given"}`,
+    `This sheet: ${b.sheet || "unknown"} (page ${b.page}) · Detected title: ${b.title || "unknown"}`,
+    `Image size: ${b.width} x ${b.height} px`,
+    "",
+    `Sheets in the set: ${(b.setSheets || []).join(", ") || "not detected"}`,
+    `Sheets in the drawing index: ${(b.indexSheets || []).join(", ") || "no index found"}`,
+    "",
+    "Already found by local checks (do not repeat):",
+    ...(b.localFindings || []).map(f => `- ${f}`),
+    "",
+    "Project specification sections referenced on this sheet:",
+    b.specExcerpts || "(none provided)",
+    "",
+    "Extracted sheet text:",
+    b.text || "(no searchable text; use the image)"
+  ];
+  return lines.join("\n");
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+    const cors = {
+      "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : (allowed[0] || ""),
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    };
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (request.method !== "POST") return json({ message: "Use POST." }, 405, cors);
+    if (allowed.length && !allowed.includes(origin)) return json({ message: "This site is not allowed to use the backend." }, 403, cors);
+
+    let b;
+    try { b = await request.json(); } catch { return json({ message: "Request body must be JSON." }, 400, cors); }
+    if (typeof b.image !== "string" || !b.image || b.image.length > 7_000_000) return json({ message: "Missing or oversized sheet image." }, 400, cors);
+    if (!(b.width > 0 && b.height > 0)) return json({ message: "Missing image width/height." }, 400, cors);
+
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    try {
+      const msg = await client.beta.messages.stream({
+        model: env.MODEL || "claude-opus-5-5",
+        max_tokens: 32000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        thinking: { type: "adaptive" },
+        output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: SCHEMA } },
+        system: SYSTEM,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b.image } },
+            { type: "text", text: buildPrompt(b) }
+          ]
+        }]
+      }).finalMessage();
+
+      if (msg.stop_reason === "refusal") return json({ findings: [], message: "The model declined to review this sheet." }, 200, cors);
+      if (msg.stop_reason === "max_tokens") return json({ message: "The review was cut off (output limit). Try again." }, 502, cors);
+      const text = msg.content.filter(c => c.type === "text").map(c => c.text).join("");
+      let data;
+      try { data = JSON.parse(text); } catch { return json({ message: "The model returned an unreadable result." }, 502, cors); }
+      return json({ findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage }, 200, cors);
+    } catch (e) {
+      if (e instanceof Anthropic.RateLimitError) return json({ message: "Rate limited by the Claude API. Wait a minute and retry." }, 429, cors);
+      if (e instanceof Anthropic.AuthenticationError) return json({ message: "The backend's Anthropic API key is missing or invalid." }, 502, cors);
+      if (e instanceof Anthropic.APIError) return json({ message: `Claude API error ${e.status}: ${e.message}` }, 502, cors);
+      return json({ message: "Backend error: " + (e?.message || String(e)) }, 500, cors);
+    }
+  }
+};

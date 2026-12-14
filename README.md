@@ -15,10 +15,12 @@
 
 1. **Set Review → Upload.** The PDF is read page by page and the review runs automatically.
 2. **Issue register.** Filter by severity, category or text. Choose **Show on sheet** to see the finding outlined on the drawing.
-3. **Mark up & export.** Send findings to the PDF as numbered markups, then export the marked-up PDF and a CSV issue log.
+3. **Specifications (optional).** Upload the project manual PDF. Spec sections referenced on the drawings but missing from the manual are flagged.
+4. **AI sheet review (optional).** Claude reads each sheet image and its text and checks it against model codes (egress, accessibility, fire ratings, structural and MEP), the uploaded spec sections, and the rest of the set. It places revision clouds on what it finds. This needs your own backend, see [`backend/README.md`](backend/README.md). Each sheet is one billed API request.
+5. **Mark up & export.** Drag a box on the sheet for a revision cloud or click for a numbered tag. Every markup can be edited, moved or deleted. **Export combined marked-up PDF** produces one PDF: issue-log pages first, then every sheet with its clouds and notes. A CSV issue log is also available.
 
 Code worksheets for occupant load, egress (with IBC reference values), plumbing fixtures, and area & height are under their own tabs. An optional title-block redaction tool creates an anonymized copy before sharing.
 
 ## Limits
 
-Checks read the PDF's text layer, not drawing geometry, so the review can miss issues and can flag false positives. Scanned pages need OCR first. Citations refer to the model codes. Check every finding against the adopted code edition and local amendments (for example, the 2022 NYC Construction Codes).
+Checks read the PDF's text layer, not drawing geometry, so the review can miss issues and can flag false positives. Scanned pages need OCR first. The AI review is a first pass: it can be wrong, and it does not use any commercial code database (such as UpCodes); it relies on the model's knowledge of the model codes and on the spec text you upload. Citations refer to the model codes. Check every finding against the adopted code edition and local amendments (for example, the 2022 NYC Construction Codes).
