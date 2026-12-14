@@ -2503,7 +2503,7 @@ initPlumbing();
 loadStandards();
 initReviewUi();
 loadProject();
-try{const ep=localStorage.getItem('archAiEndpoint');if(ep)$('aiEndpoint').value=ep;}catch(e){}
+try{$('aiEndpoint').value=localStorage.getItem('archAiEndpoint')||'https://arch-code-analyzer.jamesadu11.workers.dev';}catch(e){$('aiEndpoint').value='https://arch-code-analyzer.jamesadu11.workers.dev';}
 renderFindings();
 </script>
 </body>
