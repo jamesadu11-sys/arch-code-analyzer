@@ -1,419 +1,400 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101827">
-<title>ARCH CODE ANALYZER - Integrated Workspace</title>
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="Full-set code and QA/QC review for architectural PDF drawing sets: egress and accessibility dimensions, plumbing fixture counts, keynotes, schedules, title blocks and cross-sheet references, each pinned to the exact sheet with a code citation.">
+<title>ARCH CODE ANALYZER — Full-Set Code &amp; QA/QC Review</title>
 
 <style>
+:root{
+ --bg:#0b1220;--surface:#111a2b;--surface-2:#16223a;--surface-3:#1c2b47;
+ --line:#26364f;--line-2:#34486a;--text:#e7edf6;--muted:#97a8c2;--faint:#6f819d;
+ --accent:#4f8cff;--accent-2:#8cb6ff;--accent-ink:#06101f;
+ --crit:#f87171;--major:#fb923c;--minor:#facc15;--info:#60a5fa;--good:#4ade80;
+ --radius:14px;
+ --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+ --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
 *{box-sizing:border-box}
-body{
- margin:0;
- background:#101827;
- color:#edf2f7;
- font-family:Arial,sans-serif;
-}
-header{
- padding:26px 18px;
- background:#172438;
- border-bottom:1px solid #34445c;
-}
-header h1{font-size:24px;color:#8db9ff;margin:0}
-header p{color:#aab8ca;line-height:1.5}
-main{max-width:1000px;margin:auto;padding:18px}
-.panel{
- background:#1b293d;
- border:1px solid #34445c;
- border-radius:14px;
- padding:18px;
- margin-bottom:17px;
-}
-h2{font-size:20px;margin-top:0}
-h3{font-size:16px;color:#9fc5ff;margin-top:22px}
-label{
- display:block;
- margin:14px 0 7px;
- color:#c5d2e3;
- font-size:14px;
-}
-input,select,textarea{
- width:100%;
- padding:13px;
- background:#101827;
- border:1px solid #52647d;
- border-radius:8px;
- color:white;
- font-size:16px;
-}
-textarea{min-height:85px;resize:vertical}
-button{
- padding:12px 16px;
- border:0;
- border-radius:8px;
- background:#3478d4;
- color:white;
- font-size:15px;
- font-weight:bold;
- margin-top:12px;
- cursor:pointer;
-}
-button.secondary{background:#263952}
-button.active{background:#3478d4}
-nav{
- display:flex;
- gap:8px;
- overflow-x:auto;
- padding:4px 0 14px;
- margin-bottom:8px;
-}
-nav button{white-space:nowrap;margin:0}
-.section{display:none}
-.section.active{display:block}
-.grid{
- display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr));
- gap:12px;
-}
-.tile{
- background:#223650;
- border-radius:10px;
- padding:16px;
-}
-.tile strong{
- display:block;
- color:#9fc5ff;
- margin-bottom:9px;
-}
-.result{
- background:#101827;
- border-radius:9px;
- padding:15px;
- margin-top:15px;
- line-height:1.8;
- overflow-wrap:anywhere;
-}
-.muted{color:#aab8ca;line-height:1.6}
-table{
- width:100%;
- border-collapse:collapse;
- margin-top:12px;
-}
-th,td{
- text-align:left;
- padding:11px 8px;
- border-bottom:1px solid #34445c;
- vertical-align:top;
-}
-.notice{
- background:#263952;
- border-left:4px solid #8db9ff;
- padding:13px;
- border-radius:5px;
- line-height:1.6;
- margin-top:14px;
-}
-a{color:#8db9ff}
-footer{
- text-align:center;
- color:#899bb1;
- padding:25px;
- font-size:12px;
-}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--accent-2)}
+h1,h2,h3{line-height:1.25;letter-spacing:-.01em}
+h2{font-size:19px;margin:0 0 6px}
+h3{font-size:15px;color:var(--accent-2);margin:22px 0 6px}
+small,.small-note,.field-help{font-size:12.5px;color:var(--muted);line-height:1.5}
+.field-help{margin:6px 0 0}
+.muted{color:var(--muted);line-height:1.6}
+p{max-width:860px}
 
-.diagram-shell{background:#101827;border:1px solid #34445c;border-radius:14px;padding:16px}
-.diagram-room{position:relative;width:100%;max-width:700px;aspect-ratio:1.35 / 1;margin:8px auto 0;overflow:hidden;background:#101827;border:1px solid #475569;border-radius:8px}
+/* Top bar + tabs */
+.topbar{position:sticky;top:0;z-index:40;background:rgba(11,18,32,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1180px;margin:auto;padding:12px 20px 0;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.07em;font-size:14px;white-space:nowrap}
+.brand-mark{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#4f8cff,#22d3ee);display:grid;place-items:center;color:var(--accent-ink);font-weight:900;font-size:13px;letter-spacing:0}
+.brand small{display:block;font-weight:500;letter-spacing:0;font-size:12px}
+.project-pill{margin-left:auto;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48ch}
+nav.tabs{max-width:1180px;margin:auto;padding:6px 14px 0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:10px 11px 11px;margin:0;font-weight:600;font-size:14px;white-space:nowrap}
+nav.tabs button:hover{color:var(--text)}
+nav.tabs button.active{color:var(--text);border-bottom-color:var(--accent)}
+nav.tabs .sep{flex:0 0 1px;background:var(--line);margin:9px 6px}
+main{max-width:1180px;margin:auto;padding:24px 20px 8px}
+
+/* Panels */
+.section{display:none}
+.section.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.panel .panel{background:var(--surface-2);margin:14px 0 0}
+.panel-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}
+.kicker{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-2);margin-bottom:6px}
+.step-no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface-3);color:var(--accent-2);font-size:12px;font-weight:800;margin-right:8px;vertical-align:1px}
+
+/* Forms */
+label{display:block;margin:14px 0 6px;color:#c3cfe0;font-size:13.5px;font-weight:500}
+input,select,textarea{width:100%;padding:11px 12px;background:var(--bg);border:1px solid var(--line-2);border-radius:9px;color:var(--text);font:15px var(--font)}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(79,140,255,.45);outline-offset:0;border-color:var(--accent)}
+input[type=checkbox]{width:auto;margin:0 8px 0 0;accent-color:var(--accent)}
+textarea{min-height:85px;resize:vertical}
+button{padding:10px 15px;border:0;border-radius:9px;background:var(--accent);color:#fff;font:600 14px var(--font);margin-top:12px;cursor:pointer;transition:filter .12s,background .12s}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.55;cursor:progress}
+button.secondary{background:var(--surface-3);color:var(--text);border:1px solid var(--line-2)}
+button.ghost{background:none;color:var(--accent-2);padding:6px 8px}
+button.small{padding:6px 10px;font-size:12.5px;margin-top:0;border-radius:7px}
+.action-row,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.action-row button{margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.input-grid>div{min-width:0}
+.tile{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:15px}
+.tile strong{display:block;color:var(--accent-2);margin-bottom:6px}
+.result{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 15px;margin-top:14px;line-height:1.75;overflow-wrap:anywhere}
+.notice{background:rgba(79,140,255,.08);border:1px solid rgba(79,140,255,.25);border-left:3px solid var(--accent);padding:12px 14px;border-radius:9px;line-height:1.6;margin-top:14px;font-size:14px}
+.notice.warn{background:rgba(250,204,21,.06);border-color:rgba(250,204,21,.25);border-left-color:var(--minor)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.table-wrap{overflow-x:auto}
+.status-good{color:var(--good)}
+.status-warn{color:var(--minor)}
+.status-bad{color:var(--crit)}
+details.collapse{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:16px}
+details.collapse>summary{cursor:pointer;list-style:none;padding:16px 20px;font-weight:700;display:flex;justify-content:space-between;gap:12px;align-items:center}
+details.collapse>summary::-webkit-details-marker{display:none}
+details.collapse>summary::after{content:"+";color:var(--muted);font-size:20px;font-weight:400}
+details.collapse[open]>summary::after{content:"–"}
+details.collapse>summary span{font-weight:400;color:var(--muted);font-size:13px;margin-left:8px}
+details.collapse>.inner{padding:0 20px 20px}
+
+/* Overview */
+.hero{padding:34px 4px 26px}
+.hero h1{font-size:clamp(26px,3.6vw,40px);margin:0 0 12px;max-width:860px;letter-spacing:-.025em}
+.hero p{font-size:16.5px;color:#b8c6da;margin:0 0 18px;max-width:780px}
+.hero-actions button{margin-top:0;padding:12px 18px;font-size:15px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:20px;font-size:13px;color:var(--muted)}
+.hero-meta span::before{content:"✓";color:var(--good);margin-right:6px;font-weight:800}
+.cap-table td:first-child{font-weight:700;white-space:nowrap}
+.cap-table td:nth-child(2){color:var(--accent-2);font-weight:600;white-space:nowrap}
+.cap-table td:last-child{color:#c3cfe0}
+.cap-table tr{cursor:pointer}
+.cap-table tbody tr:hover td{background:var(--surface-2)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}
+.steps .tile p{margin:0;color:var(--muted);font-size:14px}
+
+/* Review */
+.dropzone{border:1.5px dashed var(--line-2);border-radius:12px;padding:22px;text-align:center;background:var(--bg);transition:border-color .15s,background .15s}
+.dropzone.drag{border-color:var(--accent);background:rgba(79,140,255,.06)}
+.dropzone input{max-width:420px;margin:10px auto 0;display:block}
+.progress{height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin-top:12px;display:none}
+.progress>div{height:100%;width:0;background:linear-gradient(90deg,#4f8cff,#22d3ee);transition:width .2s}
+.checks{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
+.checks label{margin:0;display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--line-2);border-radius:999px;font-size:12.5px;background:var(--bg);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:12px 13px;cursor:pointer}
+.stat b{display:block;font-size:24px;line-height:1.1}
+.stat span{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.stat.Critical b{color:var(--crit)}.stat.Major b{color:var(--major)}.stat.Minor b{color:var(--minor)}.stat.Info b{color:var(--info)}
+.catbars{margin-top:14px;display:grid;gap:6px}
+.catbar{display:grid;grid-template-columns:210px 1fr 36px;gap:10px;align-items:center;font-size:13px;cursor:pointer}
+.catbar .bar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.catbar .bar>div{height:100%;background:var(--accent)}
+.catbar em{font-style:normal;color:var(--muted);text-align:right}
+.filters{display:grid;grid-template-columns:150px 230px 1fr auto;gap:8px;align-items:center;margin-top:8px}
+.filters label{margin:0;display:flex;align-items:center;font-size:13px;white-space:nowrap}
+.filters input,.filters select{padding:9px 10px;font-size:14px}
+.findings{display:grid;gap:10px;margin-top:12px}
+.finding{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--info);border-radius:10px;padding:12px 14px}
+.finding.sevb-Critical{border-left-color:var(--crit)}.finding.sevb-Major{border-left-color:var(--major)}.finding.sevb-Minor{border-left-color:var(--minor)}
+.finding.dismissed{opacity:.5}
+.finding.focus{outline:2px solid var(--accent)}
+.finding-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12.5px;color:var(--muted)}
+.finding-top .loc{margin-left:auto;font-family:var(--mono);color:#c3cfe0}
+.finding-issue{font-weight:650;margin:7px 0 3px}
+.finding-detail{color:#b8c6da;font-size:14px}
+.cite{display:inline-block;margin-top:7px;font-size:12px;font-family:var(--mono);color:#a7f3d0;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);border-radius:6px;padding:2px 7px}
+.excerpt{margin-top:7px;font-size:12.5px;color:var(--faint);font-family:var(--mono);overflow-wrap:anywhere}
+.finding-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.sev{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid}
+.sev-Critical{color:#fecaca;background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.45)}
+.sev-Major{color:#fed7aa;background:rgba(251,146,60,.13);border-color:rgba(251,146,60,.45)}
+.sev-Minor{color:#fef08a;background:rgba(250,204,21,.1);border-color:rgba(250,204,21,.4)}
+.sev-Info{color:#bfdbfe;background:rgba(96,165,250,.1);border-color:rgba(96,165,250,.4)}
+.tag{font-weight:600;color:#c3cfe0}
+.conf{font-size:11.5px}
+.sheet-table tr{cursor:pointer}
+.sheet-table tbody tr:hover td{background:var(--surface-2)}
+.sheet-table td:first-child,.sheet-table td:nth-child(2){font-family:var(--mono);white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:26px;border:1px dashed var(--line-2);border-radius:10px}
+
+/* Viewer */
+.viewer-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.viewer-bar>div{min-width:0}
+.viewer-bar label{margin-top:0}
+.viewer-bar button{margin-top:0}
+.viewer-stage-wrap{position:relative;width:100%;overflow:auto;background:#dfe4ec;border-radius:10px;padding:8px;margin-top:12px}
+#phase9CanvasStage canvas{touch-action:none}
+#phase9CanvasStage,.finding,#summaryPanel,#findingsList,.panel{scroll-margin-top:112px}
+
+/* Diagrams (occupancy) */
+.diagram-shell{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px}
+.diagram-room{position:relative;width:100%;max-width:700px;aspect-ratio:1.35 / 1;margin:8px auto 0;overflow:hidden;background:var(--bg);border:1px solid #475569;border-radius:8px}
 .diagram-room-title{position:absolute;z-index:2;top:5%;left:0;width:100%;text-align:center;color:#93c5fd;font-size:clamp(14px,2.5vw,20px);font-weight:bold;overflow-wrap:anywhere}
-.diagram-wall{display:none}
 .diagram-people{position:absolute;z-index:2;top:27%;left:14%;right:14%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1.5vw,12px);justify-items:center;align-items:center;color:#93c5fd;font-size:clamp(16px,3vw,27px)}
-.diagram-plan-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.diagram-plan-svg text{font-family:Arial,sans-serif;fill:#cbd5e1;font-size:3px}.diagram-plan-svg .dim{stroke:#94a3b8;stroke-width:.35;fill:none}.diagram-plan-svg .wall{stroke:#cbd5e1;stroke-width:2.2;fill:#172438}.diagram-plan-svg .door{stroke:#f8fafc;stroke-width:.8;fill:none}.diagram-plan-svg .route{stroke:#facc15;stroke-width:1.15;stroke-dasharray:2.5 1.5;fill:none}.diagram-plan-svg .door-gap{stroke:#101827;stroke-width:3.4}.diagram-plan-svg .route-label{fill:#facc15;font-weight:bold}.diagram-plan-svg .exit-label{fill:#93c5fd;font-weight:bold}
-.diagram-egress{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none}
-.diagram-exit-opening,.diagram-door-leaf{display:none}
-.diagram-route-label,.diagram-exit-label{display:none}
-.diagram-count{text-align:center;color:#8db9ff;font-weight:bold;margin:14px 0 4px}.input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.input-grid>div{min-width:0}.small-note{font-size:12px;color:#aab8ca;line-height:1.5}.status-good{color:#86efac}.status-warn{color:#fcd34d}
+.diagram-plan-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.diagram-plan-svg text{font-family:Arial,sans-serif;fill:#cbd5e1;font-size:3px}
+.diagram-plan-svg .dim{stroke:#94a3b8;stroke-width:.35;fill:none}
+.diagram-plan-svg .wall{stroke:#cbd5e1;stroke-width:2.2;fill:#172438}
+.diagram-plan-svg .door{stroke:#f8fafc;stroke-width:.8;fill:none}
+.diagram-plan-svg .route{stroke:#facc15;stroke-width:1.15;stroke-dasharray:2.5 1.5;fill:none}
+.diagram-plan-svg .route-label{fill:#facc15;font-weight:bold}
+.diagram-plan-svg .exit-label{fill:#93c5fd;font-weight:bold}
+.diagram-count{text-align:center;color:var(--accent-2);font-weight:bold;margin:14px 0 4px}
+.diagram-note{text-align:center;margin:8px auto 0}
 .room-manager{overflow-x:auto}.room-manager table{min-width:620px}
 .room-manager input,.room-manager select{min-width:88px;padding:9px;font-size:14px}
-.action-row{display:flex;flex-wrap:wrap;gap:8px}.action-row button{margin-top:8px}
 .room-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .room-summary .tile{padding:11px}.room-summary strong{font-size:12px}
 .room-summary span{font-size:20px;font-weight:bold}
-.field-help{font-size:12px;color:#aab8ca;line-height:1.5;margin:5px 0 0}
-@media(max-width:480px){.room-summary{grid-template-columns:1fr 1fr}.input-grid{grid-template-columns:1fr 1fr}}
-.diagram-note{text-align:center;margin:8px 0 0}
-@media(max-width:480px){.diagram-shell{padding:9px}.diagram-room{aspect-ratio:1.1 / 1}.diagram-people{grid-template-columns:repeat(4,minmax(0,1fr));top:29%}}
+#codeChecklist label,#egressChecklist label{display:flex;align-items:center;margin:8px 0}
 
-@media(max-width:480px){
- .grid{grid-template-columns:1fr}
- header h1{font-size:21px}
- main{padding:12px}
+footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12px}
+
+@media(max-width:900px){
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .filters{grid-template-columns:1fr 1fr}
+ .steps,.grid-3{grid-template-columns:1fr}
+ .catbar{grid-template-columns:150px 1fr 30px}
+}
+@media(max-width:600px){
+ .grid,.input-grid{grid-template-columns:1fr}
+ .project-pill{display:none}
+ main{padding:16px 12px}
  .panel{padding:15px}
+ .cap-table td:first-child,.cap-table td:nth-child(2){white-space:normal}
+ .diagram-shell{padding:9px}.diagram-room{aspect-ratio:1.1 / 1}
+ .diagram-people{grid-template-columns:repeat(4,minmax(0,1fr));top:29%}
+ .room-summary{grid-template-columns:1fr 1fr}
 }
-
-/* Refined visual system */
-
-*{box-sizing:border-box}
-body{
- margin:0;
- background:#101827;
- color:#edf2f7;
- font-family:Arial,sans-serif;
+@media print{
+ .topbar,footer,.finding-actions,.filters,button{display:none!important}
+ body{background:#fff;color:#000}
+ .panel,.finding{background:#fff;border-color:#bbb;color:#000}
 }
-header{
- padding:26px 18px;
- background:#172438;
- border-bottom:1px solid #34445c;
-}
-header h1{font-size:24px;color:#8db9ff;margin:0}
-header p{color:#aab8ca;line-height:1.5}
-main{max-width:1000px;margin:auto;padding:18px}
-.panel{
- background:#1b293d;
- border:1px solid #34445c;
- border-radius:14px;
- padding:18px;
- margin-bottom:17px;
-}
-h2{font-size:20px;margin-top:0}
-h3{font-size:16px;color:#9fc5ff;margin-top:22px}
-label{
- display:block;
- margin:14px 0 7px;
- color:#c5d2e3;
- font-size:14px;
-}
-input,select,textarea{
- width:100%;
- padding:13px;
- background:#101827;
- border:1px solid #52647d;
- border-radius:8px;
- color:white;
- font-size:16px;
-}
-textarea{min-height:85px;resize:vertical}
-button{
- padding:12px 16px;
- border:0;
- border-radius:8px;
- background:#3478d4;
- color:white;
- font-size:15px;
- font-weight:bold;
- margin-top:12px;
- cursor:pointer;
-}
-button.secondary{background:#263952}
-button.active{background:#3478d4}
-nav{
- display:flex;
- gap:8px;
- overflow-x:auto;
- padding:4px 0 14px;
- margin-bottom:8px;
-}
-nav button{white-space:nowrap;margin:0}
-.section{display:none}
-.section.active{display:block}
-.grid{
- display:grid;
- grid-template-columns:repeat(2,minmax(0,1fr));
- gap:12px;
-}
-.tile{
- background:#223650;
- border-radius:10px;
- padding:16px;
-}
-.tile strong{
- display:block;
- color:#9fc5ff;
- margin-bottom:9px;
-}
-.result{
- background:#101827;
- border-radius:9px;
- padding:15px;
- margin-top:15px;
- line-height:1.8;
- overflow-wrap:anywhere;
-}
-.muted{color:#aab8ca;line-height:1.6}
-table{
- width:100%;
- border-collapse:collapse;
- margin-top:12px;
-}
-th,td{
- text-align:left;
- padding:11px 8px;
- border-bottom:1px solid #34445c;
- vertical-align:top;
-}
-.notice{
- background:#263952;
- border-left:4px solid #8db9ff;
- padding:13px;
- border-radius:5px;
- line-height:1.6;
- margin-top:14px;
-}
-a{color:#8db9ff}
-footer{
- text-align:center;
- color:#899bb1;
- padding:25px;
- font-size:12px;
-}
-
-.diagram-shell{background:#101827;border:1px solid #34445c;border-radius:14px;padding:16px}
-.diagram-room{position:relative;width:100%;max-width:700px;aspect-ratio:1.35 / 1;margin:8px auto 0;overflow:hidden;background:#101827;border:1px solid #475569;border-radius:8px}
-.diagram-room-title{position:absolute;z-index:2;top:5%;left:0;width:100%;text-align:center;color:#93c5fd;font-size:clamp(14px,2.5vw,20px);font-weight:bold;overflow-wrap:anywhere}
-.diagram-wall{position:absolute;left:9%;right:9%;top:16%;bottom:18%;border:clamp(4px,1vw,8px) solid #cbd5e1;box-shadow:inset 0 0 0 2px #64748b;background:#172438}
-.diagram-people{position:absolute;z-index:2;top:27%;left:14%;right:14%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1.5vw,12px);justify-items:center;align-items:center;color:#93c5fd;font-size:clamp(16px,3vw,27px)}
-.diagram-egress{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none}
-.diagram-exit-opening{position:absolute;z-index:4;right:8%;bottom:16%;width:12%;height:5%;background:#172438}
-.diagram-door-leaf{position:absolute;z-index:4;right:8%;bottom:16%;width:12%;height:3px;background:#f8fafc;transform-origin:right center;transform:rotate(-90deg)}
-.diagram-route-label{position:absolute;z-index:4;left:10%;bottom:7%;color:#facc15;font-size:clamp(10px,1.8vw,13px);font-weight:bold}
-.diagram-exit-label{position:absolute;z-index:4;right:7%;bottom:5%;color:#93c5fd;font-size:clamp(10px,1.8vw,13px);font-weight:bold}
-.diagram-count{text-align:center;color:#8db9ff;font-weight:bold;margin:14px 0 4px}
-.diagram-note{text-align:center;margin:8px 0 0}
-@media(max-width:480px){.diagram-shell{padding:9px}.diagram-room{aspect-ratio:1.1 / 1}.diagram-people{grid-template-columns:repeat(4,minmax(0,1fr));top:29%}}
-
-@media(max-width:480px){
- .grid{grid-template-columns:1fr}
- header h1{font-size:21px}
- main{padding:12px}
- .panel{padding:15px}
-}
-
-/* Integrated workspace refinements */
-header{position:relative}
-header strong{display:inline-block;margin-top:5px;color:#9fc5ff;font-size:13px;letter-spacing:.04em}
-nav{position:sticky;top:0;z-index:20;background:#101827;padding:10px 0 14px}
-nav button{font-size:14px}
-.panel h2{letter-spacing:-.02em}
-.panel p{max-width:850px}
-#phase9CanvasStage canvas{touch-action:none}
-#phase11AnonymizePanel .result{line-height:1.55}
-@media(max-width:650px){nav{position:static}nav button{font-size:13px;padding:10px 12px}}
-
-/* CLEAN PDF REVIEW: keep extracted page text internal; do not display page-by-page text cards. */
-#pdfPages { display: none !important; }
-#phase7Details { margin-top: 8px !important; }
-#phase7IndexSummary { font-size: 0.92rem; }
-
 </style>
 </head>
 
 <body>
 
-<header>
-<h1>ARCH CODE ANALYZER</h1>
-<p>Architectural code analysis and drawing review</p>
-<strong>Integrated project workspace</strong>
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="brand"><div class="brand-mark">AC</div><div>ARCH CODE ANALYZER<small>Full-set code &amp; QA/QC review</small></div></div>
+  <div class="project-pill" id="projectPill">No project set · New York City</div>
+ </div>
+ <nav class="tabs" aria-label="Workspace">
+  <button class="active" data-tab="dashboard" onclick="show('dashboard',this)">Overview</button>
+  <button data-tab="review" onclick="show('review',this)">Set Review</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button data-tab="code" onclick="show('code',this)">Code Summary</button>
+  <button data-tab="occupancy" onclick="show('occupancy',this)">Occupant Load</button>
+  <button data-tab="egress" onclick="show('egress',this)">Egress</button>
+  <button data-tab="plumbing" onclick="show('plumbing',this)">Plumbing Fixtures</button>
+  <button data-tab="area" onclick="show('area',this)">Area &amp; Height</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button data-tab="standards" onclick="show('standards',this)">Firm Standards</button>
+  <button data-tab="details" onclick="show('details',this)">Details</button>
+ </nav>
 </header>
 
 <main>
 
-<!-- PROJECT SETTINGS -->
-<div class="panel">
-<h2>Project Settings</h2>
-
-<label>Project name</label>
-<input id="project" placeholder="Enter project name">
-
-<label>Code jurisdiction</label>
-<select id="jurisdiction">
-<option value="NYC">New York City</option>
-<option value="NJ">New Jersey</option>
-</select>
-
-<label>Code edition</label>
-<select id="edition">
-<option value="2022 NYC Building Code">2022 NYC Building Code</option>
-<option value="Verify NJ adopted code">New Jersey - Verify adopted code</option>
-<option value="Other">Other / Project specific</option>
-</select>
-
-<label>Construction type</label>
-<select id="construction">
-<option>Type I-A</option>
-<option>Type I-B</option>
-<option>Type II-A</option>
-<option selected>Type II-B</option>
-<option>Type III-A</option>
-<option>Type III-B</option>
-<option>Type IV</option>
-<option>Type V-A</option>
-<option>Type V-B</option>
-</select>
-
-<div class="result" id="projectSummary">
-Project: Not entered<br>
-Jurisdiction: New York City<br>
-Construction: Type II-B
-</div>
-<button onclick="saveProject()">Save Project Settings</button>
-</div>
-
-<!-- NAVIGATION -->
-<nav>
-<button class="active" onclick="show('dashboard',this)">Dashboard</button>
-<button onclick="show('code',this)">Code Analysis</button>
-<button onclick="show('occupancy',this)">Occupancy</button>
-<button onclick="show('egress',this)">Egress</button>
-<button onclick="show('area',this)">Area & Height</button>
-<button onclick="show('details',this)">Details</button>
-<button onclick="show('pdfreview',this)">PDF + AI Review</button>
-</nav>
-
-<!-- DASHBOARD -->
+<!-- OVERVIEW -->
 <section id="dashboard" class="section active">
-
-<div class="panel">
-<h2>Welcome, Architect</h2>
-<p class="muted">
-Your architectural code analysis workspace.
-Organize project information, perform preliminary
-calculations and review building code requirements.
-</p>
-
-<div class="grid">
-<div class="tile">
-<strong>01 / Code Analysis</strong>
-<small>Occupancy classifications and construction type.</small>
-</div>
-<div class="tile">
-<strong>02 / Occupancy</strong>
-<small>Occupant load calculations and space analysis.</small>
-</div>
-<div class="tile">
-<strong>03 / Egress</strong>
-<small>Preliminary exit width and capacity checks.</small>
-</div>
-<div class="tile">
-<strong>04 / Area & Height</strong>
-<small>Building area and height worksheet.</small>
-</div>
-<div class="tile">
-<strong>05 / Details</strong>
-<small>Architectural assemblies and construction systems.</small>
-</div>
-<div class="tile">
-<strong>06 / Code References</strong>
-<small>Code research and verification.</small>
-</div>
-</div>
+<div class="hero">
+ <div class="kicker">Full-set code &amp; QA/QC review</div>
+ <h1>Check an entire drawing set for code and coordination issues in one pass.</h1>
+ <p>Upload a multi-sheet PDF set. ARCH CODE ANALYZER reads every sheet and checks egress and accessibility dimensions, plumbing fixture counts, keynotes, schedules, title blocks and cross-sheet references. Each finding is pinned to its sheet and location, with a code citation where one applies.</p>
+ <div class="action-row hero-actions"><button onclick="show('review')">Start a set review</button><button class="secondary" onclick="show('code')">Open code worksheets</button></div>
+ <div class="hero-meta"><span>Runs in your browser: drawings never leave your device</span><span>IBC 2021 · 2010 ADA Standards · IPC citations</span><span>Exports a marked-up PDF and a CSV issue log</span></div>
 </div>
 
 <div class="panel">
-<h2>Project Information</h2>
-<div id="dashboardProject" class="result">
-No project information entered.
-</div>
+ <div class="kicker">What it reviews</div>
+ <h2>Review modules</h2>
+ <div class="table-wrap">
+ <table class="cap-table">
+  <thead><tr><th>Module</th><th>Primary focus</th><th>Key capabilities</th></tr></thead>
+  <tbody>
+   <tr onclick="show('review')"><td>Code &amp; life-safety review</td><td>IBC / ADA egress &amp; accessibility</td><td>Reads dimension callouts and notes on every sheet: risers, treads, handrails, guards, headroom, corridor and door clear widths, ramp slopes and toilet-room clearances. Flags values outside model-code limits and cites the section. Also checks stated occupant loads against exits provided.</td></tr>
+   <tr onclick="show('plumbing')"><td>Plumbing fixture counts</td><td>Required vs. provided</td><td>Calculates minimum water closets, lavatories, drinking fountains and service sinks from occupancy and occupant load (IBC Table 2902.1). Checks the fixture tables shown in the set.</td></tr>
+   <tr onclick="show('review')"><td>Cross-sheet coordination</td><td>Issued 2D PDF set QA/QC</td><td>Checks every sheet reference against the set and the drawing index, finds duplicate and missing sheets, and highlights each issue on the sheet.</td></tr>
+   <tr onclick="show('review')"><td>Keynotes &amp; schedules</td><td>Keynote / schedule mismatches</td><td>Finds keynote tags with no legend entry, unused legend entries, keynotes described differently on different sheets, door marks missing from the plans, and hardware sets with no definition.</td></tr>
+   <tr onclick="show('review')"><td>Title block QA</td><td>Title block errors</td><td>Finds missing or duplicate sheet numbers, titles that don't match the index, inconsistent project numbers and issue dates, and plans with no scale.</td></tr>
+   <tr onclick="show('standards')"><td>Firm standards</td><td>Your office checklist</td><td>Runs your own rules on every sheet: required notes, prohibited terms, terminology consistency and placeholder text (TBD, XX).</td></tr>
+  </tbody>
+ </table>
+ </div>
 </div>
 
+<div class="panel">
+ <div class="kicker">How it works</div>
+ <div class="steps">
+  <div class="tile"><strong><span class="step-no">1</span>Upload the set</strong><p>Drop in the issued PDF. Every page is read locally and indexed by sheet number, title and drawing type.</p></div>
+  <div class="tile"><strong><span class="step-no">2</span>Review findings</strong><p>Filter by severity, category or sheet. Open a finding to see it highlighted on the drawing with its code citation.</p></div>
+  <div class="tile"><strong><span class="step-no">3</span>Mark up &amp; export</strong><p>Send findings to the PDF as numbered markups, then export the marked-up set and a CSV issue log for the team.</p></div>
+ </div>
+</div>
+
+<div class="panel">
+ <div class="kicker">Project</div>
+ <h2>Project setup</h2>
+ <p class="muted">These settings label the reports and set the code basis for the worksheets. They are saved on this device only.</p>
+ <div class="grid">
+  <div><label for="project">Project name</label><input id="project" placeholder="Enter project name"></div>
+  <div><label for="jurisdiction">Code jurisdiction</label>
+   <select id="jurisdiction"><option value="NYC">New York City</option><option value="NJ">New Jersey</option><option value="IBC">Other IBC jurisdiction</option></select></div>
+  <div><label for="edition">Code edition</label>
+   <select id="edition"><option value="2022 NYC Building Code">2022 NYC Building Code</option><option value="Verify NJ adopted code">New Jersey: verify adopted code</option><option value="IBC 2021">IBC 2021 (model code)</option><option value="Other">Other / project specific</option></select></div>
+  <div><label for="construction">Construction type</label>
+   <select id="construction"><option>Type I-A</option><option>Type I-B</option><option>Type II-A</option><option selected>Type II-B</option><option>Type III-A</option><option>Type III-B</option><option>Type IV</option><option>Type V-A</option><option>Type V-B</option></select></div>
+ </div>
+ <div class="result" id="projectSummary">Project: Not entered</div>
+ <button onclick="saveProject()">Save project settings</button>
+</div>
+</section>
+
+<!-- SET REVIEW -->
+<section id="review" class="section">
+
+<div class="panel">
+ <div class="kicker"><span class="step-no">1</span>Upload</div>
+ <h2>Upload the drawing set</h2>
+ <p class="muted">Upload the full multi-sheet PDF. Text is read in your browser and the review runs automatically. Vector PDFs exported from Revit or CAD give the best results; scanned pages need OCR first.</p>
+ <div class="dropzone" id="dropzone">
+  <strong>Drop a PDF here or choose a file</strong>
+  <input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
+ </div>
+ <div class="progress" id="pdfProgress"><div></div></div>
+ <div class="result" id="pdfStatus">No drawing set uploaded yet.</div>
+ <label style="margin-top:16px">Checks to run</label>
+ <div class="checks" id="checkToggles"></div>
+ <div class="action-row"><button onclick="runReview()">Re-run review</button></div>
+</div>
+
+<div class="panel" id="summaryPanel">
+ <div class="panel-head"><div><div class="kicker"><span class="step-no">2</span>Results</div><h2>Review summary</h2></div>
+  <div class="action-row" style="margin-top:0">
+   <button class="secondary small" onclick="copyReviewReport()">Copy report</button>
+   <button class="secondary small" onclick="downloadFindingsCsv()">Download CSV issue log</button>
+   <button class="small" onclick="addAllFindingsToMarkups()">Send all open findings to markups</button>
+  </div></div>
+ <div id="reviewSummary" class="muted">Upload a set to see the review summary.</div>
+ <div class="stats" id="reviewStats"></div>
+ <div class="catbars" id="reviewCats"></div>
+</div>
+
+<div class="panel">
+ <div class="panel-head"><div><div class="kicker">Findings</div><h2>Issue register</h2></div></div>
+ <div class="filters">
+  <select id="fSev" onchange="renderFindings()"><option value="">All severities</option><option>Critical</option><option>Major</option><option>Minor</option><option>Info</option></select>
+  <select id="fCat" onchange="renderFindings()"></select>
+  <input id="fSearch" placeholder="Search issue, sheet, citation…" oninput="renderFindings()">
+  <label><input type="checkbox" id="fDismissed" onchange="renderFindings()">Show dismissed</label>
+ </div>
+ <div class="findings" id="findingsList"><div class="empty">No findings yet.</div></div>
+</div>
+
+<div class="panel" id="phase9MarkupPanel">
+ <div class="panel-head"><div><div class="kicker"><span class="step-no">3</span>Drawing workspace</div><h2>Sheet viewer &amp; markups</h2></div>
+  <div class="action-row" style="margin-top:0"><button class="small" onclick="phase9ExportAnnotatedPdf()">Export marked-up PDF</button></div></div>
+ <p class="muted">Findings with a known location are outlined on the sheet. Choose <em>Show on sheet</em> to jump to one. To add your own comment, write the note, select <em>Place markup</em>, then click the drawing.</p>
+ <div class="viewer-bar">
+  <button class="secondary small" onclick="viewerStep(-1)" aria-label="Previous page">◀ Prev</button>
+  <div style="flex:1 1 220px"><select id="viewerSheet" onchange="viewerGo(Number(this.value))"><option value="1">Page 1</option></select></div>
+  <div style="width:90px"><input id="phase9PageNumber" type="number" min="1" value="1" onchange="phase9RenderPage()" aria-label="Page number"></div>
+  <button class="secondary small" onclick="viewerStep(1)" aria-label="Next page">Next ▶</button>
+ </div>
+ <div class="input-grid" style="margin-top:4px">
+  <div><label for="phase9Category">Markup category</label><select id="phase9Category"><option>Code: egress &amp; life safety</option><option>Code: accessibility</option><option>Code: plumbing fixtures</option><option>Cross-sheet coordination</option><option>Keynotes</option><option>Schedules</option><option>Title block &amp; sheet index</option><option>Missing information</option><option>Spelling &amp; terminology</option><option>Firm standards</option><option>Detail refinement</option></select></div>
+  <div><label for="phase9Severity">Severity</label><select id="phase9Severity"><option>Minor</option><option>Major</option><option>Critical</option><option>Info</option></select></div>
+ </div>
+ <label for="phase9Note">Markup note / suggested correction</label>
+ <textarea id="phase9Note" placeholder="Example: Detail 3/A-501 is referenced here, but the index lists A-502. Verify and correct the callout."></textarea>
+ <div class="action-row">
+  <button onclick="phase9StartPlacement()">Place markup</button>
+  <button class="secondary" onclick="phase9RenderPage()">Refresh page</button>
+ </div>
+ <div id="phase9PlacementStatus" class="result">Upload a PDF to open the drawing workspace.</div>
+ <div class="viewer-stage-wrap">
+  <div id="phase9CanvasStage" style="position:relative;width:max-content;max-width:100%;margin:0 auto;display:none">
+   <canvas id="phase9PdfCanvas" style="display:block;max-width:100%;height:auto"></canvas>
+   <canvas id="phase9OverlayCanvas" style="position:absolute;left:0;top:0;z-index:10;display:block;cursor:default;max-width:100%;height:auto;touch-action:none;user-select:none;pointer-events:auto"></canvas>
+  </div>
+ </div>
+ <h3>Markup register</h3>
+ <div id="phase9MarkupList" class="result">No PDF markups placed yet.</div>
+</div>
+
+<details class="collapse">
+ <summary>Sheet index <span id="sheetIndexCount">No set loaded</span></summary>
+ <div class="inner">
+  <p class="muted">Sheet numbers and titles detected on each page, checked against the drawing index. Select a row to open the sheet.</p>
+  <div class="table-wrap"><table class="sheet-table"><thead><tr><th>Page</th><th>Sheet</th><th>Detected title</th><th>Type</th><th>In index</th><th>Open findings</th></tr></thead><tbody id="sheetIndexBody"><tr><td colspan="6">No set loaded.</td></tr></tbody></table></div>
+ </div>
+</details>
+
+<details class="collapse" id="phase11AnonymizePanel">
+ <summary>Protect project information <span>Title-block redaction before sharing</span></summary>
+ <div class="inner">
+  <p class="muted">Creates a separate anonymized copy. The original upload is never changed. On each sheet, select <em>Select title block</em>, then drag across the whole title block in the sheet viewer above. Check every page, because title blocks can move or change size.</p>
+  <div class="notice warn"><strong>Important:</strong> Selections are made by you page by page; title blocks are not detected automatically. The exported copy is rasterized, with the selected areas permanently covered. It will have no selectable or searchable text and may be larger.</div>
+  <div class="action-row">
+   <button onclick="phase11StartRedactionSelection()">Select title block on current page</button>
+   <button class="secondary" onclick="phase11ClearCurrentRedaction()">Clear current page selection</button>
+   <button class="secondary" onclick="phase11ExportAnonymizedPdf()">Create anonymized PDF</button>
+  </div>
+  <div class="result" id="phase11Status">Upload a PDF, go to page 1, and select the entire title block. Repeat on every sheet.</div>
+  <div class="result" id="phase11PageStatus">No title block selections yet.</div>
+ </div>
+</details>
+
+<details class="collapse">
+ <summary>AI review connection <span>Optional: send findings to your own secure backend</span></summary>
+ <div class="inner">
+  <p class="muted">This page sends the extracted text, sheet index and findings to a backend you control, which then calls the AI service. Never paste an AI API key into this page or into the GitHub HTML.</p>
+  <label for="aiEndpoint">Secure backend URL</label>
+  <input id="aiEndpoint" type="url" placeholder="https://your-secure-backend.example/analyze">
+  <label for="aiInstructions">Additional review instructions</label>
+  <textarea id="aiInstructions" placeholder="Review the complete construction set for code compliance, cross-sheet coordination, schedule and keynote consistency, and missing information. Cite traceable official code sections."></textarea>
+  <button onclick="requestAiDrawingReview()">Send set for AI review</button>
+  <div class="result" id="aiReviewResult">No AI connection configured. All built-in checks run locally.</div>
+ </div>
+</details>
 </section>
 
 <!-- CODE ANALYSIS -->
@@ -609,63 +590,54 @@ adopted code. This worksheet does not determine compliance.
 <section id="egress" class="section">
 
 <div class="panel">
-<h2>Means of Egress Analysis</h2>
-<p class="muted">
-Preliminary arithmetic capacity worksheet.
-</p>
+<div class="kicker">Worksheet</div>
+<h2>Means of egress analysis</h2>
+<p class="muted">Preliminary capacity, exit-count, separation and travel-distance checks. Select <em>Fill model-code reference values</em> to fill the limits from IBC 2021, then check them against the adopted code and its amendments.</p>
 
-<label>Calculated occupant load</label>
-<input type="number" id="egressPeople" min="0" placeholder="Enter occupant load">
+<div class="input-grid">
+ <div><label for="egressPeople">Calculated occupant load</label><input type="number" id="egressPeople" min="0" placeholder="Enter occupant load"></div>
+ <div><label for="egressOccupancy">Occupancy (for reference values)</label>
+  <select id="egressOccupancy"><option value="">Select occupancy</option><option>A</option><option>B</option><option>E</option><option>F-1</option><option>F-2</option><option>H-1</option><option>H-2</option><option>H-3</option><option>H-4</option><option>H-5</option><option>I-1</option><option>I-2</option><option>I-3</option><option>I-4</option><option>M</option><option>R</option><option>S-1</option><option>S-2</option><option>U</option></select></div>
+ <div><label for="exitWidth">Available exit width (inches)</label><input type="number" id="exitWidth" min="0" step="0.1" placeholder="Enter total available width"></div>
+ <div><label for="widthFactor">Width factor (inches/person)</label><input type="number" id="widthFactor" min="0.01" step="0.01" placeholder="0.2 other / 0.3 stairs"></div>
+ <div><label for="sprinklerCondition">Sprinkler condition</label><select id="sprinklerCondition"><option value="unknown">Not verified</option><option value="yes">Fully sprinklered (NFPA 13 / 13R)</option><option value="no">Not fully sprinklered</option></select></div>
+ <div><label for="diagonal">Overall diagonal of area served (ft)</label><input type="number" id="diagonal" min="0" step="0.1" placeholder="For exit separation"></div>
+</div>
+<div class="action-row"><button class="secondary" onclick="fillEgressReference()">Fill model-code reference values</button></div>
 
-<label>Available exit width (inches)</label>
-<input type="number" id="exitWidth" min="0" step="0.1" placeholder="Enter total available width">
-
-<label>Verified width factor (inches/person)</label>
-<input type="number" id="widthFactor" min="0.01" step="0.01" placeholder="Enter verified factor">
-
-<h3>Exit Count and Arrangement</h3>
+<h3>Exit count and arrangement</h3>
 <div class="input-grid">
  <div><label for="exitsProvided">Exits provided</label><input type="number" id="exitsProvided" min="0" step="1" placeholder="Enter count"></div>
- <div><label for="exitsRequired">Exits required by code review</label><input type="number" id="exitsRequired" min="0" step="1" placeholder="Enter verified count"></div>
+ <div><label for="exitsRequired">Exits required</label><input type="number" id="exitsRequired" min="0" step="1" placeholder="Verified count"></div>
  <div><label for="exitSeparation">Exit separation provided (feet)</label><input type="number" id="exitSeparation" min="0" step="0.1" placeholder="Measured distance"></div>
  <div><label for="exitSeparationRequired">Required separation (feet)</label><input type="number" id="exitSeparationRequired" min="0" step="0.1" placeholder="Verified criterion"></div>
 </div>
-<h3>Travel Distance and Common Path</h3>
+<h3>Travel distance and common path</h3>
 <div class="input-grid">
  <div><label for="actualTravel">Exit access travel distance (ft)</label><input type="number" id="actualTravel" min="0" step="0.1" placeholder="Measured along route"></div>
- <div><label for="travelLimit">Applicable travel distance limit (feet)</label><input type="number" id="travelLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
+ <div><label for="travelLimit">Travel distance limit (feet)</label><input type="number" id="travelLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
  <div><label for="actualCommonPath">Common path of egress travel (ft)</label><input type="number" id="actualCommonPath" min="0" step="0.1" placeholder="Until paths diverge"></div>
- <div><label for="commonPathLimit">Applicable common path limit (feet)</label><input type="number" id="commonPathLimit" min="0" step="0.1" placeholder="Verified code limit"></div>
-</div>
-<div class="input-grid">
+ <div><label for="commonPathLimit">Common path limit (feet)</label><input type="number" id="commonPathLimit" min="0" step="0.1" placeholder="Table 1006.2.1"></div>
  <div><label for="routeMeasurement">Travel measurement method</label><select id="routeMeasurement"><option value="centerline">Along path centerline</option><option value="straight">Straight-line estimate (not suitable as final measurement)</option><option value="other">Other / documented method</option></select></div>
- <div><label for="sprinklerCondition">Sprinkler condition</label><select id="sprinklerCondition"><option value="unknown">Not verified</option><option value="yes">Fully sprinklered (verify criteria)</option><option value="no">Not fully sprinklered</option></select></div>
 </div>
-<p class="field-help"><strong>Measurement reminder:</strong> Exit access travel distance is measured along the actual, unobstructed path of travel from the most remote point to the entrance to an exit, subject to the applicable code's measurement rules. Common path is the portion of exit access travel where occupants have only one direction/route choice before reaching a point where two separate paths are available. Confirm exact definitions and measurement rules in the adopted code.</p>
-<p class="field-help">Enter limits only after checking occupancy, sprinkler status, building conditions, adopted code edition and amendments. The tool does not select code limits automatically.</p>
+<p class="field-help"><strong>Measurement reminder:</strong> Exit access travel distance is measured along the natural, unobstructed path from the most remote point to the entrance of an exit (IBC 1017.3). Common path is the part of that travel with only one route before two separate paths become available. Common path limits depend on occupancy, occupant load and sprinklers (Table 1006.2.1), so enter them yourself.</p>
 
-<button onclick="calculateEgress()">Calculate Preliminary Egress Checks</button>
-
-<div class="result" id="egressResult">
-Enter project information to begin.
-</div>
+<button onclick="calculateEgress()">Calculate preliminary egress checks</button>
+<div class="result" id="egressResult">Enter project information to begin.</div>
 </div>
 
 <div class="panel">
-<h2>Additional Egress Review</h2>
-<p class="muted">
-Check these items separately during your architectural review.
-</p>
-
+<h2>Additional egress review</h2>
+<p class="muted">Check these items separately during your architectural review.</p>
 <div id="egressChecklist">
-<label><input type="checkbox"> Number of exits required</label>
-<label><input type="checkbox"> Exit separation and arrangement</label>
-<label><input type="checkbox"> Exit access travel distance</label>
-<label><input type="checkbox"> Common path of egress travel</label>
-<label><input type="checkbox"> Dead-end corridors</label>
-<label><input type="checkbox"> Door clear width and swing</label>
-<label><input type="checkbox"> Accessible means of egress</label>
-<label><input type="checkbox"> Exit discharge</label>
+<label><input type="checkbox"> Number of exits required (IBC 1006)</label>
+<label><input type="checkbox"> Exit separation and arrangement (IBC 1007)</label>
+<label><input type="checkbox"> Exit access travel distance (IBC 1017)</label>
+<label><input type="checkbox"> Common path of egress travel (IBC 1006.2.1)</label>
+<label><input type="checkbox"> Dead-end corridors (IBC 1020)</label>
+<label><input type="checkbox"> Door clear width and swing (IBC 1010.1)</label>
+<label><input type="checkbox"> Accessible means of egress (IBC 1009)</label>
+<label><input type="checkbox"> Exit discharge (IBC 1028)</label>
 </div>
 </div>
 
@@ -801,300 +773,112 @@ Your detail notes will appear here.
 
 </section>
 
-
-<!-- PHASE 6: PDF + AI REVIEW -->
-<section id="pdfreview" class="section">
+<!-- PLUMBING FIXTURES -->
+<section id="plumbing" class="section">
 <div class="panel">
-<h2>PDF Drawing Review + AI Assistant</h2>
-<p class="muted">Upload your drawing set. Review the PDF, protect the title blocks, then run the set-wide checks.</p>
-<label for="drawingPdf">Upload architectural PDF</label>
-<input id="drawingPdf" type="file" accept="application/pdf,.pdf" onchange="handleDrawingUpload(event)">
-<div class="result" id="pdfStatus">No drawing uploaded yet.</div>
-<div id="pdfPages" class="grid" style="margin-top:12px"></div>
-<details id="phase7Details" style="margin-top:12px">
-<summary style="cursor:pointer;font-weight:600;padding:10px 0">Document summary (optional)</summary>
-<div class="result" id="phase7IndexSummary" style="margin-top:12px">Document processing summary will appear here.</div>
-</details>
-<div id="pdfPreviewWrap" style="display:none;margin-top:14px">
-<label>PDF preview</label>
-<iframe id="pdfPreview" title="PDF preview" style="width:100%;height:520px;border:1px solid #52647d;border-radius:10px;background:white"></iframe>
+ <div class="kicker">Worksheet</div>
+ <h2>Plumbing fixture count</h2>
+ <p class="muted">Minimum plumbing fixtures from occupancy and occupant load, using IBC 2021 Table 2902.1 (the same ratios as IPC Table 403.1). Enter the fixtures shown on the drawings to compare required against provided. The set review uses the same calculation when the drawings state an occupancy group and occupant load.</p>
+ <div class="input-grid">
+  <div><label for="plOcc">Occupancy / use (Table 2902.1 row)</label><select id="plOcc"></select></div>
+  <div><label for="plLoad">Total occupant load</label><input id="plLoad" type="number" min="1" step="1" placeholder="Example: 180"></div>
+  <div><label for="plMale">Share assigned to men's facilities (%)</label><input id="plMale" type="number" min="0" max="100" step="1" value="50"></div>
+  <div><label for="plSingleUser">All-gender single-user rooms provided</label><input id="plSingleUser" type="number" min="0" step="1" value="0"></div>
+ </div>
+ <h3>Fixtures provided (optional)</h3>
+ <div class="input-grid">
+  <div><label for="plWcM">Water closets: men</label><input id="plWcM" type="number" min="0" step="1"></div>
+  <div><label for="plWcF">Water closets: women</label><input id="plWcF" type="number" min="0" step="1"></div>
+  <div><label for="plUr">Urinals (men)</label><input id="plUr" type="number" min="0" step="1"></div>
+  <div><label for="plLavM">Lavatories: men</label><input id="plLavM" type="number" min="0" step="1"></div>
+  <div><label for="plLavF">Lavatories: women</label><input id="plLavF" type="number" min="0" step="1"></div>
+  <div><label for="plDf">Drinking fountains</label><input id="plDf" type="number" min="0" step="1"></div>
+  <div><label for="plSs">Service sinks</label><input id="plSs" type="number" min="0" step="1"></div>
+ </div>
+ <button onclick="calculatePlumbing()">Calculate fixture requirements</button>
+ <div class="result" id="plumbingResult">Select an occupancy and enter the occupant load.</div>
+ <div class="notice warn">The ratios are the IBC 2021 / IPC model-code values. The NYC Plumbing Code (Table 403.1) and the New Jersey plumbing subcode (NSPC) differ in places, so confirm the adopted table, the occupant-load basis and any local amendments before relying on these counts.</div>
 </div>
+</section>
 
-
-<div class="panel" id="phase11AnonymizePanel">
-<h2>Protect Project Information — Title-Block Redaction</h2>
-<p class="muted">Create a separate anonymized copy before review. Select the complete title block on each sheet using the lower drawing workspace: click and hold at one corner, drag to the opposite corner, then release. Check every page because title blocks may move or change size. The original upload is never modified. The extracted text is retained only for on-page review tools; it is not removed from the original upload.</p>
-<div class="result" style="border:1px solid #b7791f">
-<strong>Important:</strong> This first version uses your confirmed page-by-page selections; it does not automatically detect title blocks. The anonymized export rasterizes each page and permanently covers the selected areas in the new PDF. This removes selectable text and vector content from the exported copy, but the new PDF will no longer have searchable/selectable drawing text and may be larger.
-</div>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
-<button onclick="phase11StartRedactionSelection()">Select title block on current page</button>
-<button class="secondary" onclick="phase11ClearCurrentRedaction()">Clear current page selection</button>
-<button onclick="phase11ExportAnonymizedPdf()">Create anonymized PDF</button>
-</div>
-<div class="result" id="phase11Status">Upload a PDF, go to page 1, and select the entire title block. Repeat on every sheet.</div>
-<div class="result" id="phase11PageStatus">No title block selections yet.</div>
-</div>
-
-<div class="panel" id="phase9MarkupPanel">
-<h2>Phase 9 / Mark Up the Actual PDF</h2>
-<p class="muted">Use the drawing page as the quality-control workspace. Select a page, choose a review category, enter the issue, then click the exact location on the PDF to place a numbered markup. Markups can be exported as a new annotated PDF.</p>
-<div class="grid">
-<div><label for="phase9PageNumber">PDF page</label><input id="phase9PageNumber" type="number" min="1" value="1" onchange="phase9RenderPage()"></div>
-<div><label for="phase9Category">Markup category</label><select id="phase9Category"><option>Spelling / drafting</option><option>Cross-reference</option><option>Architectural QC</option><option>Code reference</option><option>Detail refinement</option><option>Coordination</option><option>Dimension / annotation</option></select></div>
-<div><label for="phase9Severity">Priority</label><select id="phase9Severity"><option>Review</option><option>Minor</option><option>Major</option><option>Critical</option></select></div>
-</div>
-<label for="phase9Note">Markup note / suggested correction</label>
-<textarea id="phase9Note" placeholder="Example: Sheet A-501 detail 3 is referenced here, but the index lists A-502. Verify and correct the callout."></textarea>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
-<button onclick="phase9StartPlacement()">Click PDF to place markup</button>
-<button class="secondary" onclick="phase9RenderPage()">Refresh page</button>
-<button class="secondary" onclick="phase9ExportAnnotatedPdf()">Export marked-up PDF</button>
-</div>
-<div id="phase9PlacementStatus" class="result">Upload a PDF, enter a note, and click “Click PDF to place markup.”</div>
-<div style="position:relative;width:100%;overflow:auto;background:#e7eaf0;border-radius:10px;padding:8px;margin-top:12px">
-<div id="phase9CanvasStage" style="position:relative;width:max-content;max-width:100%;margin:0 auto;display:none">
-<canvas id="phase9PdfCanvas" style="display:block;max-width:100%;height:auto"></canvas>
-<canvas id="phase9OverlayCanvas" style="position:absolute;left:0;top:0;z-index:10;display:block;cursor:crosshair;max-width:100%;height:auto;touch-action:none;user-select:none;pointer-events:auto"></canvas>
-</div></div>
-<h3 style="margin-top:14px">Markup register</h3>
-<div id="phase9MarkupList" class="result">No PDF markups placed yet.</div>
-</div>
-</div>
-
-
-<div class="panel" id="phase10CrossCheckPanel">
-<h2>Set-Wide Spelling & Cross-Reference Check</h2>
-<p class="muted">Scan searchable text across the uploaded drawing set. Review likely spelling issues, inconsistent terminology, and sheet references that may not match the drawing index. Select a finding to load it into the PDF markup tool.</p>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
-<button onclick="phase10RunCrossCheck()">Run set-wide check</button>
-<button class="secondary" onclick="phase10CopyReport()">Copy cross-reference report</button>
-</div>
-<div class="result" id="phase10Summary">Upload a PDF drawing set, then run the set-wide check.</div>
-<div id="phase10Findings" style="margin-top:12px"></div>
-</div>
-
+<!-- FIRM STANDARDS -->
+<section id="standards" class="section">
 <div class="panel">
-<h2>Detected Drawing Information</h2>
-<p class="muted">Text extraction is a first pass. It does not reliably recognize every symbol, dimension, wall, door, or graphical line. Confirm or correct the information before using it in calculations.</p>
-<div class="grid">
-<div><label>Project / drawing title</label><input id="detProject" placeholder="Detected or enter project title"></div>
-<div><label>Sheet number</label><input id="detSheet" placeholder="Example: A-101"></div>
-<div><label>Likely drawing type</label><select id="detType"><option value="">Select / confirm</option><option>Floor plan</option><option>Life-safety plan</option><option>Reflected ceiling plan</option><option>Building section</option><option>Elevation</option><option>Other / unclear</option></select></div>
-<div><label>Scale shown on drawing</label><input id="detScale" placeholder="Example: 1/8 inch = 1 foot"></div>
-</div>
-<label>Rooms / spaces identified (confirm manually)</label>
-<textarea id="detRooms" placeholder="Example: Train Control Room; Electrical Room; Corridor; Storage Room"></textarea>
-<label>Doors, stairs, exits, and route notes (confirm manually)</label>
-<textarea id="detEgress" placeholder="Enter detected or manually verified doors, stairs, exits, corridors, and egress route observations"></textarea>
-<label>Dimensions and other extracted notes</label>
-<textarea id="detDimensions" placeholder="Extracted PDF text and dimensions will appear here. Verify against the drawing scale and dimension strings."></textarea>
-<button onclick="runPreliminaryPdfReview()">Generate Preliminary Review</button>
-<button class="secondary" onclick="copyPdfReview()">Copy Review Text</button>
-<div class="result" id="pdfReviewResult">Upload a PDF and review the extracted information to begin.</div>
-</div>
-
-<div class="panel">
-<h2>AI Analysis Connection</h2>
-<p class="muted">The website must send drawing information to a secure backend that calls the AI service. Never paste an AI API key into this page or GitHub HTML.</p>
-<label for="aiEndpoint">Your secure backend URL (when configured)</label>
-<input id="aiEndpoint" type="url" placeholder="https://your-secure-backend.example/analyze">
-<label for="aiInstructions">Additional review instructions</label>
-<textarea id="aiInstructions" placeholder="Review the complete construction set: spelling and drafting consistency; architectural quality control; sheet/detail cross-references; room, door, and window tag coordination; plan/section/elevation/detail consistency; missing or conflicting information; and detail research with traceable official code or manufacturer references."></textarea>
-<button onclick="requestAiDrawingReview()">Send Confirmed Information for AI Review</button>
-<div class="result" id="aiReviewResult">AI connection not configured. Local PDF text extraction and preliminary review can still be used.</div>
+ <div class="kicker">QA/QC checklist</div>
+ <h2>Firm standards</h2>
+ <p class="muted">Your office rules, run against every sheet in the set review. Rules are saved on this device. Matching ignores case and only matches whole words.</p>
+ <div class="table-wrap"><table><thead><tr><th>Rule type</th><th>Text</th><th>Guidance shown in finding</th><th></th></tr></thead><tbody id="standardsBody"></tbody></table></div>
+ <h3>Add a rule</h3>
+ <div class="grid-3">
+  <div><label for="stdType">Rule type</label><select id="stdType"><option value="prohibited">Prohibited term</option><option value="required-sheet">Required on every drawing sheet</option><option value="required-set">Required somewhere in the set</option></select></div>
+  <div><label for="stdText">Text</label><input id="stdText" placeholder="Example: BY OTHERS"></div>
+  <div><label for="stdNote">Guidance</label><input id="stdNote" placeholder="Example: Name the responsible party"></div>
+ </div>
+ <div class="action-row"><button onclick="addStandardRule()">Add rule</button><button class="secondary" onclick="resetStandardRules()">Restore default rules</button></div>
+ <div class="notice">Built-in standards checks also run on every set: placeholder text (TBD, TBC, XX, ???), common misspellings, repeated words, and terms written different ways across the set (e.g. <em>gypsum board / gyp board</em>).</div>
 </div>
 </section>
 
 <!-- VERIFICATION -->
-<div class="panel">
-<h2>Code Verification Notice</h2>
-<p class="muted">
-ARCH CODE ANALYZER is an architectural study and preliminary
-calculation tool. Always verify adopted codes, amendments,
-occupancy classifications, construction requirements and
-project-specific conditions before making design or
-construction decisions.
-</p>
-
-<p>
-<a href="https://www.nyc.gov/site/buildings/codes/2022-construction-codes.page" target="_blank" rel="noopener">
-Official NYC Building Code Resources
-</a>
-</p>
+<div class="panel" style="margin-top:8px">
+<h2>Code verification notice</h2>
+<p class="muted">ARCH CODE ANALYZER is a screening and calculation tool. The set review reads PDF text, not drawing geometry, so it can miss issues and can flag false positives. Code citations refer to the model codes (IBC 2021, 2010 ADA Standards, IPC). Always check findings against the drawings, the adopted code edition and local amendments (for example, the 2022 NYC Construction Codes) before making design or construction decisions.</p>
+<p style="margin-bottom:0"><a href="https://www.nyc.gov/site/buildings/codes/2022-construction-codes.page" target="_blank" rel="noopener">Official NYC Construction Codes</a> · <a href="https://codes.iccsafe.org/content/IBC2021P2" target="_blank" rel="noopener">IBC 2021 (ICC)</a> · <a href="https://www.ada.gov/law-and-regs/design-standards/2010-stds/" target="_blank" rel="noopener">2010 ADA Standards</a></p>
 </div>
 
 </main>
 
-<footer>
-ARCH CODE ANALYZER | Version 1.0 | Phase 10 Cross-Reference Review
-</footer>
+<footer>ARCH CODE ANALYZER · Version 2.0 · Full-set code &amp; QA/QC review · Runs locally in your browser</footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">
-// PHASE 10 — searchable-text spelling and drawing-set cross-reference screening.
-// This is a local screening aid, not a connected AI model or a substitute for visual review.
-let phase10ReportText = "";
-let phase10Findings = [];
-
-function phase10NormalizeSheet(value){
- return String(value||"").toUpperCase().replace(/[–—]/g,"-").replace(/\s+/g,"").replace(/^([A-Z]{1,3})(\d)/,"$1-$2");
-}
-function phase10PageForOffset(text, offset){
- const before=text.slice(0,offset);
- const matches=[...before.matchAll(/--- PAGE (\d+) ---/g)];
- return matches.length ? Number(matches[matches.length-1][1]) : 1;
-}
-function phase10AddFinding(f){
- phase10Findings.push(f);
-}
-function phase10RunCrossCheck(){
- const summary=document.getElementById("phase10Summary");
- const holder=document.getElementById("phase10Findings");
- if(!uploadedPdfText.trim()){summary.textContent="Upload a PDF construction document set first.";return;}
- phase10Findings=[];
- const pages=phase7PageRecords||[];
- const indexPage=pages.find(p=>/list of drawings|drawing index|sheet index/i.test(p.text||""));
- const indexText=indexPage?.text||"";
- const indexSheets=new Set((indexText.match(/\b[A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?\b/g)||[]).map(phase10NormalizeSheet));
- const typoRules=[
-  ["teh","the"],["thier","their"],["recieve","receive"],["seperate","separate"],
-  ["occured","occurred"],["wich","which"],["adn","and"],["definately","definitely"],
-  [" accomodate"," accommodate"],["maintenence","maintenance"],["refered","referred"],
-  ["lenght","length"],["widht","width"],["architechtural","architectural"],
-  ["concretee","concrete"],["insullation","insulation"],["waterproofingg","waterproofing"]
- ];
- pages.forEach(p=>{
-  const text=p.text||"";
-  typoRules.forEach(([wrong,correct])=>{
-   const re=new RegExp("\\b"+wrong.trim()+"\\b","gi"); let m, count=0;
-   while((m=re.exec(text)) && count<5){
-    phase10AddFinding({kind:"Possible spelling",page:p.page,sheet:p.sheetCandidates?.[0]?.value||"Confirm sheet",issue:"Possible spelling: “"+m[0]+"” → “"+correct+"”",excerpt:text.slice(Math.max(0,m.index-65),Math.min(text.length,m.index+100)).replace(/\s+/g," "),note:"Verify the word in the drawing. Suggested correction: "+correct+"."});
-    count++;
-   }
-  });
-  const repeated=/\b([A-Za-z]{2,})\s+\1\b/gi; let m, count=0;
-  while((m=repeated.exec(text)) && count<8){
-   phase10AddFinding({kind:"Repeated word",page:p.page,sheet:p.sheetCandidates?.[0]?.value||"Confirm sheet",issue:"Repeated word: “"+m[0]+"”",excerpt:text.slice(Math.max(0,m.index-65),Math.min(text.length,m.index+100)).replace(/\s+/g," "),note:"Check whether this is an accidental duplicated word or an intentional label."});
-   count++;
-  }
- });
- // Compare sheet-like references found on each page with the detected drawing index.
- const refRe=/(?:SEE|REFER(?:ENCE)?\s+TO|DETAIL|DWG\.?|SHEET)\s*(?:NO\.?\s*)?([A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?)(?:\s*(?:,|\/|AND)?\s*(?:DETAIL|DET\.?)\s*#?\s*(\d+[A-Z]?))?/gi;
- pages.forEach(p=>{
-  const text=p.text||""; let m, count=0;
-  while((m=refRe.exec(text)) && count<30){
-   const target=phase10NormalizeSheet(m[1]);
-   if(indexSheets.size && !indexSheets.has(target)){
-    phase10AddFinding({kind:"Sheet reference not matched",page:p.page,sheet:p.sheetCandidates?.[0]?.value||"Confirm sheet",issue:"Reference "+target+" was not found in the detected drawing index.",excerpt:text.slice(Math.max(0,m.index-70),Math.min(text.length,m.index+120)).replace(/\s+/g," "),note:"Verify the referenced sheet number against the drawing index and confirm the intended detail or sheet."});
-    count++;
-   }
-  }
- });
- // Identify inconsistent spellings of common construction terms across the full set.
- const variants=[
-  {terms:["gypsum board","gyp board","gypsum bd"],label:"Gypsum board terminology"},
-  {terms:["fire-rated","fire rated","fire rating"],label:"Fire-rating terminology"},
-  {terms:["stainless steel","stainless-steel","ss"],label:"Stainless-steel terminology"},
-  {terms:["waterproofing","water proofing","water-proofing"],label:"Waterproofing terminology"},
-  {terms:["gravel stop","gravel-stop"],label:"Gravel-stop terminology"},
-  {terms:["vapor barrier","vapour barrier","vapor retarder"],label:"Vapor-barrier terminology"}
- ];
- const all=pages.map(p=>p.text||"").join("\n").toLowerCase();
- variants.forEach(v=>{
-  const found=v.terms.filter(t=>all.includes(t));
-  if(found.length>1){
-   phase10AddFinding({kind:"Terminology consistency",page:"Multiple",sheet:"Multiple",issue:v.label+" appears in multiple forms: "+found.join(" / "),excerpt:"Detected variants: "+found.join(", "),note:"Confirm the office/project standard terminology and make the wording consistent where appropriate."});
-  }
- });
- const count=phase10Findings.length;
- phase10ReportText="ARCH CODE ANALYZER — PHASE 10 SET-WIDE CHECK\nFile: "+uploadedPdfName+"\nPages: "+phase7DocumentPageCount+"\nFindings: "+count+"\n\n"+phase10Findings.map((f,i)=>(i+1)+". "+f.kind+"\nPage/sheet: "+f.page+" / "+f.sheet+"\n"+f.issue+"\nExcerpt: "+f.excerpt+"\nReview: "+f.note).join("\n\n")+"\n\nScreening is text-based and may produce false positives or miss errors. Verify every finding against the rendered PDF. It does not currently use a connected AI model.";
- summary.innerHTML="<strong>Set-wide screening complete.</strong><br>"+count+" review candidate(s) found across "+pages.length+" indexed page(s).<br><span class='muted'>This version checks extracted searchable text using local rules. It is not yet connected to an AI model and does not visually verify drawing geometry.</span>";
- holder.innerHTML=count?phase10Findings.map((f,i)=>'<div class="result" style="margin-bottom:9px"><strong>'+(i+1)+'. '+escapeHTML(f.kind)+'</strong><br>'+escapeHTML(f.issue)+'<br><span class="muted">Page/sheet: '+escapeHTML(String(f.page))+' / '+escapeHTML(String(f.sheet))+'</span><br><small>'+escapeHTML(f.excerpt)+'</small><br><button class="secondary" onclick="phase10SendToMarkup('+i+')">Review / mark up this finding</button></div>').join(""):'<div class="result">No candidates were found by these screening rules. This does not mean the drawing set is error-free.</div>';
-}
-function phase10SendToMarkup(i){
- const f=phase10Findings[i]; if(!f)return;
- document.getElementById("phase9PageNumber").value=Number(f.page)||1;
- document.getElementById("phase9Category").value=f.kind.toLowerCase().includes("spelling")||f.kind.toLowerCase().includes("repeated")?"Spelling / drafting":"Cross-reference";
- document.getElementById("phase9Severity").value="Review";
- document.getElementById("phase9Note").value=f.issue+"\n"+f.note+"\nExtracted text: "+f.excerpt;
- phase9RenderPage();
- document.getElementById("phase9PlacementStatus").textContent="Finding loaded. Inspect the drawing page, then click “Click PDF to place markup” and select the exact location.";
- document.getElementById("phase9MarkupPanel").scrollIntoView({behavior:"smooth",block:"start"});
-}
-function phase10CopyReport(){
- if(!phase10ReportText){document.getElementById("phase10Summary").textContent="Run the set-wide check first.";return;}
- if(navigator.clipboard?.writeText){navigator.clipboard.writeText(phase10ReportText).then(()=>document.getElementById("phase10Summary").textContent="Set-wide report copied.").catch(()=>document.getElementById("phase10Summary").textContent=phase10ReportText);}
- else document.getElementById("phase10Summary").textContent=phase10ReportText;
-}
-
-</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
+"use strict";
+const $=id=>document.getElementById(id);
 
-// NAVIGATION
+// ───────────────────────── NAVIGATION
 function show(id,button){
- document.querySelectorAll('.section').forEach(s=>{
-  s.classList.remove('active');
- });
- document.getElementById(id).classList.add('active');
-
- document.querySelectorAll('nav button').forEach(b=>{
-  b.classList.remove('active');
- });
- button.classList.add('active');
+ document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+ $(id).classList.add('active');
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
  window.scrollTo(0,0);
+ if(id==='review'&&phase9PdfDocument)setTimeout(()=>phase9RenderPage(),30);
 }
 
-// PROJECT SETTINGS
+// ───────────────────────── PROJECT SETTINGS
+const JURIS_LABEL={NYC:'New York City',NJ:'New Jersey',IBC:'Other IBC jurisdiction'};
 function updateProject(){
- const project=escapeHTML(document.getElementById('project').value || 'Not entered');
- const jurisdiction=document.getElementById('jurisdiction').value;
- const edition=document.getElementById('edition').value;
- const construction=document.getElementById('construction').value;
-
- const info=
- 'Project: '+project+
- '<br>Jurisdiction: '+jurisdiction+
- '<br>Code edition: '+edition+
- '<br>Construction: '+construction;
-
- document.getElementById('projectSummary').innerHTML=info;
- document.getElementById('dashboardProject').innerHTML=info;
+ const name=$('project').value.trim();
+ const jurisdiction=$('jurisdiction').value, edition=$('edition').value, construction=$('construction').value;
+ $('projectSummary').innerHTML='Project: <strong>'+escapeHTML(name||'Not entered')+'</strong><br>Jurisdiction: '+escapeHTML(JURIS_LABEL[jurisdiction]||jurisdiction)+'<br>Code edition: '+escapeHTML(edition)+'<br>Construction: '+escapeHTML(construction);
+ $('projectPill').textContent=(name||'No project set')+' · '+(JURIS_LABEL[jurisdiction]||jurisdiction)+' · '+construction;
 }
-
 function saveProject(){
- const data={
-  project:document.getElementById('project').value,
-  jurisdiction:document.getElementById('jurisdiction').value,
-  edition:document.getElementById('edition').value,
-  construction:document.getElementById('construction').value
- };
- try{
-  localStorage.setItem('archProject',JSON.stringify(data));
-  updateProject();
-  alert('Project settings saved on this device.');
- }catch(e){
-  alert('Unable to save project settings in this browser.');
- }
+ const data={project:$('project').value,jurisdiction:$('jurisdiction').value,edition:$('edition').value,construction:$('construction').value};
+ try{localStorage.setItem('archProject',JSON.stringify(data));updateProject();toast('Project settings saved on this device.');}
+ catch(e){toast('Unable to save project settings in this browser.');}
 }
-
 function loadProject(){
  try{
   const data=JSON.parse(localStorage.getItem('archProject')||'null');
   if(data){
-   document.getElementById('project').value=data.project||'';
-   document.getElementById('jurisdiction').value=data.jurisdiction||'NYC';
-   document.getElementById('edition').value=data.edition||'2022 NYC Building Code';
-   document.getElementById('construction').value=data.construction||'Type II-B';
+   $('project').value=data.project||'';
+   $('jurisdiction').value=data.jurisdiction||'NYC';
+   $('edition').value=data.edition||'2022 NYC Building Code';
+   $('construction').value=data.construction||'Type II-B';
   }
  }catch(e){}
  updateProject();
 }
-
 ['project','jurisdiction','edition','construction'].forEach(id=>{
- document.getElementById(id).addEventListener('input',updateProject);
- document.getElementById(id).addEventListener('change',updateProject);
+ $(id).addEventListener('input',updateProject);
+ $(id).addEventListener('change',updateProject);
 });
+function toast(msg){
+ let t=$('toast');
+ if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2b47;color:#e7edf6;border:1px solid #34486a;border-radius:10px;padding:10px 16px;font-size:14px;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:opacity .2s';document.body.appendChild(t);}
+ t.textContent=msg;t.style.opacity='1';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.opacity='0',2600);
+}
 
 // OCCUPANCY CALCULATOR + DIMENSION-AWARE SCHEMATIC
 function calculateOccupancy(){
@@ -1198,44 +982,72 @@ function drawOccupancyPlan(v){
  });
 });
 
+
 // PRELIMINARY EGRESS CHECKS
+// IBC 2021 Table 1017.2 exit access travel distance [unsprinklered, sprinklered]; null = not permitted.
+const TRAVEL_LIMITS={A:[200,250],E:[200,250],'F-1':[200,250],M:[200,250],R:[200,250],'S-1':[200,250],B:[200,300],'F-2':[300,400],'S-2':[300,400],U:[300,400],'I-1':[null,250],'I-2':[null,200],'I-3':[null,200],'I-4':[null,200],'H-1':[null,75],'H-2':[null,100],'H-3':[null,150],'H-4':[null,175],'H-5':[null,200]};
+function requiredExitsFor(ol){return ol>1000?4:ol>500?3:ol>=50?2:1;}
+function fillEgressReference(){
+ const result=$('egressResult');
+ const ol=Number($('egressPeople').value), occ=$('egressOccupancy').value, spr=$('sprinklerCondition').value, diag=Number($('diagonal').value);
+ const notes=[];
+ if(ol>0){
+  const n=requiredExitsFor(ol);$('exitsRequired').value=n;
+  notes.push('Exits required: '+n+(ol<50?' (one exit may be permitted where the space meets IBC Table 1006.2.1 limits for occupant load and common path)':'')+' <span class="cite">IBC 2021 §1006.2.1, §1006.3.3</span>');
+ }
+ if(!$('widthFactor').value){$('widthFactor').value='0.2';}
+ notes.push('Width factor: 0.2 in/occupant for egress components other than stairways; use 0.3 in/occupant for stairways <span class="cite">IBC 2021 §1005.3.1, §1005.3.2</span>');
+ if(occ){
+  const lim=TRAVEL_LIMITS[occ];const sprk=spr==='yes';
+  const v=lim?lim[sprk?1:0]:null;
+  if(v){$('travelLimit').value=v;notes.push('Travel distance limit for '+occ+(sprk?' (sprinklered)':' (without sprinkler system)')+': '+v+' ft <span class="cite">IBC 2021 Table 1017.2</span>');}
+  else notes.push('Group '+occ+' is not permitted without a sprinkler system under Table 1017.2. Confirm the sprinkler condition <span class="cite">IBC 2021 Table 1017.2</span>');
+  if(spr==='unknown')notes.push('<span class="status-warn">Sprinkler condition not verified. The value shown assumes no sprinkler system.</span>');
+ }
+ if(diag>0){
+  const sprk=spr==='yes';const sep=+(diag/(sprk?3:2)).toFixed(1);
+  $('exitSeparationRequired').value=sep;
+  notes.push('Exit separation: at least '+(sprk?'1/3':'1/2')+' of the overall diagonal = '+sep+' ft <span class="cite">IBC 2021 §1007.1.1</span>');
+ }
+ result.innerHTML='<strong>Model-code reference values filled</strong><br>'+notes.join('<br>')+'<br><small>Reference values come from the IBC 2021 model code. Confirm against the adopted code, amendments and exceptions, then select Calculate.</small>';
+}
 function calculateEgress(){
- const result=document.getElementById('egressResult');
- const read=id=>document.getElementById(id).value.trim();
+ const result=$('egressResult');
+ const read=id=>$(id).value.trim();
  const number=id=>read(id)===''?null:Number(read(id));
  const people=number('egressPeople'), width=number('exitWidth'), factor=number('widthFactor');
  if(people===null||width===null||factor===null||![people,width,factor].every(Number.isFinite)||people<=0||width<=0||factor<=0){
-  result.textContent='Enter positive occupant load, available exit width and verified width factor values.';
+  result.textContent='Enter positive occupant load, available exit width and width factor values.';
   return;
  }
  const capacity=Math.floor(width/factor), requiredWidth=people*factor;
  const checks=[];
- const compare=(label,actualId,limitId,unit)=>{
+ const verdict=(ok,good,bad)=>'<strong class="'+(ok?'status-good':'status-bad')+'">'+(ok?good:bad)+'</strong>';
+ const compare=(label,actualId,limitId,unit,cite)=>{
   const a=number(actualId),l=number(limitId);
   if(a!==null&&l!==null){
    if(!Number.isFinite(a)||!Number.isFinite(l)||a<0||l<0){checks.push('<br>'+label+': invalid value entered.');return;}
-   checks.push('<br>'+label+': '+a+' '+unit+' / entered criterion '+l+' '+unit+' — <strong class="'+(a<=l?'status-good':'status-warn')+'">'+(a<=l?'Within entered criterion':'Exceeds entered criterion')+'</strong>');
+   checks.push('<br>'+label+': '+a+' '+unit+' / limit '+l+' '+unit+' — '+verdict(a<=l,'Within limit','Exceeds limit')+' <span class="cite">'+cite+'</span>');
   }else if(a!==null||l!==null){
-   checks.push('<br>'+label+': enter both the measured value and verified criterion to compare.');
+   checks.push('<br>'+label+': enter both the measured value and the limit to compare.');
   }
  };
  const exits=number('exitsProvided'),requiredExits=number('exitsRequired');
  if(exits!==null&&requiredExits!==null){
   const valid=Number.isInteger(exits)&&Number.isInteger(requiredExits)&&exits>=0&&requiredExits>=0;
-  checks.push('<br>Exit count: '+(valid?exits+' provided / '+requiredExits+' entered as required — <strong class="'+(exits>=requiredExits?'status-good':'status-warn')+'">'+(exits>=requiredExits?'Meets entered count':'Below entered count')+'</strong>':'invalid count; use non-negative whole numbers.'));
+  checks.push('<br>Exit count: '+(valid?exits+' provided / '+requiredExits+' required — '+verdict(exits>=requiredExits,'Meets required count','Below required count')+' <span class="cite">IBC 2021 §1006.3.3</span>':'invalid count; use non-negative whole numbers.'));
  }else if(exits!==null||requiredExits!==null){checks.push('<br>Exit count: enter both provided and required counts to compare.');}
- compare('Exit separation','exitSeparation','exitSeparationRequired','ft');
- compare('Exit access travel distance','actualTravel','travelLimit','ft');
- compare('Common path of egress travel','actualCommonPath','commonPathLimit','ft');
+ const sep=number('exitSeparation'),sepReq=number('exitSeparationRequired');
+ if(sep!==null&&sepReq!==null)checks.push('<br>Exit separation: '+sep+' ft / required '+sepReq+' ft — '+verdict(sep>=sepReq,'Meets required separation','Less than required separation')+' <span class="cite">IBC 2021 §1007.1.1</span>');
+ compare('Exit access travel distance','actualTravel','travelLimit','ft','IBC 2021 Table 1017.2');
+ compare('Common path of egress travel','actualCommonPath','commonPathLimit','ft','IBC 2021 Table 1006.2.1');
  result.innerHTML='<strong>Preliminary width-based capacity: '+capacity+' persons</strong>'+
-  '<br>Entered occupant load: '+people+
-  '<br>Available exit width: '+width+' in'+
-  '<br>Verified width factor entered: '+factor+' in/person'+
-  '<br>Arithmetic required width: '+requiredWidth.toFixed(2)+' in'+
-  '<br>Width comparison: <strong class="'+(capacity>=people?'status-good':'status-warn')+'">'+(capacity>=people?'Capacity meets entered arithmetic comparison':'Capacity is below entered arithmetic comparison')+'</strong>'+
-  '<br>Travel measurement method: '+escapeHTML(document.getElementById('routeMeasurement').selectedOptions[0].text)+'<br>Sprinkler condition entered: '+escapeHTML(document.getElementById('sprinklerCondition').selectedOptions[0].text)+
+  '<br>Occupant load: '+people+' · Available width: '+width+' in · Factor: '+factor+' in/person'+
+  '<br>Required width: '+people+' × '+factor+' = '+requiredWidth.toFixed(2)+' in'+
+  '<br>Width comparison: '+verdict(capacity>=people,'Capacity meets occupant load','Capacity is below occupant load')+' <span class="cite">IBC 2021 §1005.3</span>'+
+  '<br>Travel measurement method: '+escapeHTML($('routeMeasurement').selectedOptions[0].text)+'<br>Sprinkler condition: '+escapeHTML($('sprinklerCondition').selectedOptions[0].text)+
   checks.join('')+
-  '<hr><small>These are arithmetic screening checks, not a code-compliance determination. Exit count, exit separation, travel distance, common path and width factors depend on the applicable adopted code, occupancy, sprinkler protection, building configuration, exceptions and amendments. Verify all criteria and measurements independently.</small>';
+  '<hr style="border:0;border-top:1px solid var(--line)"><small>These are arithmetic screening checks, not a code-compliance determination. Exit count, separation, travel distance, common path and width factors depend on the adopted code, occupancy, sprinkler protection, building configuration, exceptions and amendments.</small>';
 }
 
 // BUILDING AREA AND HEIGHT
@@ -1413,112 +1225,805 @@ function saveDetail(){
 }
 
 function escapeHTML(value){
- return value.replace(/[&<>"']/g,function(c){
-  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+ return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function downloadBlob(blob,name){
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function copyText(text,okMsg){
+ if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(text).then(()=>toast(okMsg)).catch(()=>toast('Clipboard unavailable. Use Download CSV instead.'));
+ toast('Clipboard unavailable. Use Download CSV instead.');
+}
+
+// ───────────────────────── PLUMBING FIXTURES (IBC 2021 Table 2902.1 / IPC Table 403.1)
+// Tiers: [[per, upTo], [per]] → 1 per `per` for the first `upTo`, then 1 per next `per` for the remainder.
+const PLUMBING={
+ 'A-1':{label:'A-1 Theaters / performing arts (fixed seats)',wcM:[[125]],wcF:[[65]],lavM:[[200]],lavF:[[200]],df:500,ss:1},
+ 'A-2N':{label:'A-2 Nightclubs, bars, taverns, dance halls',wcM:[[40]],wcF:[[40]],lavM:[[75]],lavF:[[75]],df:500,ss:1},
+ 'A-2R':{label:'A-2 Restaurants, banquet halls, food courts',wcM:[[75]],wcF:[[75]],lavM:[[200]],lavF:[[200]],df:500,ss:1},
+ 'A-3':{label:'A-3 Auditoriums w/o permanent seating, galleries, museums, lecture halls, libraries, gyms',wcM:[[125]],wcF:[[65]],lavM:[[200]],lavF:[[200]],df:500,ss:1},
+ 'A-3T':{label:'A-3 Passenger terminals & transportation facilities',wcM:[[500]],wcF:[[500]],lavM:[[750]],lavF:[[750]],df:1000,ss:1},
+ 'A-3W':{label:'A-3 Places of worship & other religious services',wcM:[[150]],wcF:[[75]],lavM:[[200]],lavF:[[200]],df:1000,ss:1},
+ 'B':{label:'B Business (offices, outpatient clinics, labs, training)',wcM:[[25,50],[50]],wcF:[[25,50],[50]],lavM:[[40,80],[80]],lavF:[[40,80],[80]],df:100,ss:1},
+ 'E':{label:'E Educational',wcM:[[50]],wcF:[[50]],lavM:[[50]],lavF:[[50]],df:100,ss:1},
+ 'F':{label:'F-1 / F-2 Factory & industrial',wcM:[[100]],wcF:[[100]],lavM:[[100]],lavF:[[100]],df:400,ss:1},
+ 'M':{label:'M Mercantile (retail stores, markets)',wcM:[[500]],wcF:[[500]],lavM:[[750]],lavF:[[750]],df:1000,ss:1},
+ 'S':{label:'S-1 / S-2 Storage (warehouses, parking)',wcM:[[100]],wcF:[[100]],lavM:[[100]],lavF:[[100]],df:1000,ss:1}
+};
+const PLUMBING_CITE='IBC 2021 Table 2902.1 / IPC Table 403.1';
+function tierCount(n,tiers){
+ if(n<=0)return 0;
+ if(tiers.length===1)return Math.ceil(n/tiers[0][0]);
+ const [per1,upTo]=tiers[0],per2=tiers[1][0];
+ return Math.ceil(Math.min(n,upTo)/per1)+Math.ceil(Math.max(0,n-upTo)/per2);
+}
+function plumbingRequired(key,load,malePct=50){
+ const r=PLUMBING[key];if(!r||!(load>0))return null;
+ const m=Math.ceil(load*malePct/100),f=Math.ceil(load*(100-malePct)/100);
+ return {key,label:r.label,load,m,f,wcM:tierCount(m,r.wcM),wcF:tierCount(f,r.wcF),lavM:tierCount(m,r.lavM),lavF:tierCount(f,r.lavF),df:Math.ceil(load/r.df),ss:r.ss,urinalShare:/^A|^E/.test(key)?0.67:0.5};
+}
+function initPlumbing(){
+ $('plOcc').innerHTML='<option value="">Select occupancy</option>'+Object.entries(PLUMBING).map(([k,v])=>'<option value="'+k+'">'+escapeHTML(v.label)+'</option>').join('');
+}
+function calculatePlumbing(){
+ const out=$('plumbingResult');
+ const key=$('plOcc').value,load=Number($('plLoad').value),pct=Number($('plMale').value);
+ if(!key||!(load>0)){out.textContent='Select an occupancy and enter a positive occupant load.';return;}
+ if(!(pct>=0&&pct<=100)){out.textContent='Enter a share between 0 and 100%.';return;}
+ const r=plumbingRequired(key,load,pct);
+ const num=id=>$(id).value===''?null:Number($(id).value);
+ const wcM=num('plWcM'),wcF=num('plWcF'),ur=num('plUr'),lavM=num('plLavM'),lavF=num('plLavF'),df=num('plDf'),ss=num('plSs');
+ const maxUr=Math.floor(r.wcM*r.urinalShare);
+ const urCredit=ur===null?0:Math.min(ur,maxUr);
+ const row=(label,req,prov,cite,note)=>{
+  let status='<span class="muted">Not entered</span>';
+  if(prov!==null)status=prov>=req?'<strong class="status-good">Meets</strong>':'<strong class="status-bad">Short by '+(req-prov)+'</strong>';
+  return '<tr><td>'+label+(note?'<br><small>'+note+'</small>':'')+'</td><td><strong>'+req+'</strong></td><td>'+(prov===null?'—':prov)+'</td><td>'+status+'</td><td><span class="cite">'+cite+'</span></td></tr>';
+ };
+ const wcMProv=wcM===null&&ur===null?null:(wcM||0)+urCredit;
+ out.innerHTML='<strong>'+escapeHTML(r.label)+'</strong><br>Occupant load '+load+' → '+r.m+' men / '+r.f+' women (IBC 2902.1.1)'+
+ '<div class="table-wrap"><table><thead><tr><th>Fixture</th><th>Required</th><th>Provided</th><th>Status</th><th>Basis</th></tr></thead><tbody>'+
+ row('Water closets: men',r.wcM,wcMProv,PLUMBING_CITE,'Urinals may substitute for up to '+Math.round(r.urinalShare*100)+'% of men\'s water closets ('+maxUr+' max)'+(ur!==null?'; '+urCredit+' credited':''))+
+ row('Water closets: women',r.wcF,wcF,PLUMBING_CITE)+
+ row('Lavatories: men',r.lavM,lavM,PLUMBING_CITE)+
+ row('Lavatories: women',r.lavF,lavF,PLUMBING_CITE)+
+ row('Drinking fountains',r.df,df,PLUMBING_CITE,'Where more than one is required, half may be bottle-filling stations; hi-lo or accessible units are required')+
+ row('Service sinks',r.ss,ss,PLUMBING_CITE)+
+ '</tbody></table></div>'+
+ '<small>Total water closets required: '+(r.wcM+r.wcF)+'. '+(Number($('plSingleUser').value)>0?'Single-user all-gender rooms may count toward the totals (IBC 2902.1.2 / IPC 403.1.2). Confirm how they are counted. ':'')+'Separate facilities may not be required for small occupant loads (IBC 2902.2 exceptions). Check the exceptions.</small>';
+}
+
+// ───────────────────────── FIRM STANDARDS
+const DEFAULT_RULES=[
+ {type:'prohibited',text:'BY OTHERS',note:'Name the responsible party or contract (e.g. "by Owner", "by EC").'},
+ {type:'prohibited',text:'OR EQUAL',note:'Use "or approved equal" per the Division 01 substitution procedures.'},
+ {type:'prohibited',text:'N.I.C.',note:'Spell out or use the office abbreviation "NIC" consistently.'},
+ {type:'required-set',text:'GENERAL NOTES',note:'Every set should include general notes.'},
+ {type:'required-set',text:'ABBREVIATIONS',note:'Include the office abbreviation list.'}
+];
+const RULE_LABEL={prohibited:'Prohibited term','required-sheet':'Required on every drawing sheet','required-set':'Required in the set'};
+let standardRules=[];
+function loadStandards(){
+ try{standardRules=JSON.parse(localStorage.getItem('archStandards')||'null')||DEFAULT_RULES.slice();}catch(e){standardRules=DEFAULT_RULES.slice();}
+ renderStandards();
+}
+function saveStandards(){try{localStorage.setItem('archStandards',JSON.stringify(standardRules));}catch(e){}renderStandards();}
+function renderStandards(){
+ $('standardsBody').innerHTML=standardRules.length?standardRules.map((r,i)=>'<tr><td>'+escapeHTML(RULE_LABEL[r.type]||r.type)+'</td><td><strong>'+escapeHTML(r.text)+'</strong></td><td class="muted">'+escapeHTML(r.note||'')+'</td><td><button class="secondary small" onclick="removeStandardRule('+i+')">Remove</button></td></tr>').join(''):'<tr><td colspan="4" class="muted">No firm rules yet. Add one below.</td></tr>';
+}
+function addStandardRule(){
+ const text=$('stdText').value.trim();
+ if(!text){toast('Enter the text for the rule.');return;}
+ standardRules.push({type:$('stdType').value,text,note:$('stdNote').value.trim()});
+ $('stdText').value='';$('stdNote').value='';saveStandards();toast('Rule added. Re-run the set review to apply it.');
+}
+function removeStandardRule(i){standardRules.splice(i,1);saveStandards();}
+function resetStandardRules(){standardRules=DEFAULT_RULES.slice();saveStandards();}
+function termRegex(text){
+ const esc=text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+ return new RegExp('(^|[^A-Za-z0-9])('+esc+')(?![A-Za-z0-9])','gi');
+}
+
+
+// ───────────────────────── SET REVIEW ENGINE
+// Every page keeps its text plus positioned text items, so findings can be pinned to an exact location.
+const CATS={
+ EG:'Code: egress & life safety',AC:'Code: accessibility',PL:'Code: plumbing fixtures',
+ XR:'Cross-sheet coordination',KN:'Keynotes',SC:'Schedules',TB:'Title block & sheet index',
+ MI:'Missing information',SP:'Spelling & terminology',FS:'Firm standards'
+};
+const SEV_ORDER={Critical:0,Major:1,Minor:2,Info:3};
+const REVIEW={pages:[],index:new Map(),indexPages:[],findings:[],ran:false};
+let uploadedPdfName="";
+
+function clampBox(b){
+ const x=Math.max(0,Math.min(1,b.x)),y=Math.max(0,Math.min(1,b.y));
+ return {x,y,w:Math.max(.004,Math.min(1-x,b.w)),h:Math.max(.004,Math.min(1-y,b.h))};
+}
+function itemAt(p,offset){
+ let lo=0,hi=p.items.length-1;
+ while(lo<=hi){const mid=(lo+hi)>>1,it=p.items[mid];if(offset<it.start)hi=mid-1;else if(offset>=it.end)lo=mid+1;else return it;}
+ return null;
+}
+function boxForRange(p,start,end){
+ const hits=p.items.filter(it=>it.end>start&&it.start<end);
+ if(!hits.length)return null;
+ const x1=Math.min(...hits.map(i=>i.x)),y1=Math.min(...hits.map(i=>i.y));
+ const x2=Math.max(...hits.map(i=>i.x+i.w)),y2=Math.max(...hits.map(i=>i.y+i.h));
+ return clampBox({x:x1-.004,y:y1-.004,w:x2-x1+.008,h:y2-y1+.008});
+}
+function excerptAt(p,start,end){
+ const s=Math.max(0,start-60),e=Math.min(p.text.length,(end??start)+80);
+ return (s>0?'…':'')+p.text.slice(s,e).replace(/\s+/g,' ').trim()+(e<p.text.length?'…':'');
+}
+function sheetLabel(p){return p?(p.sheet||'Page '+p.page):'';}
+function addFinding(f){
+ REVIEW.findings.push(Object.assign({sev:'Minor',conf:'Medium',detail:'',cite:'',excerpt:'',box:null,status:'open'},f));
+}
+function findAt(p,start,end){return {page:p.page,sheet:sheetLabel(p),excerpt:excerptAt(p,start,end),box:boxForRange(p,start,end)};}
+function uniq(a){return [...new Set(a)];}
+function listPages(ps){const u=uniq(ps.map(sheetLabel));return u.slice(0,8).join(', ')+(u.length>8?' +'+(u.length-8)+' more':'');}
+
+// Sheet numbers: A-101, A101, A1.01, A-1.01, FP-201, G-001 …
+const SHEET_PREFIXES='AD|AS|AE|AF|AI|ID|FP|FA|FS|LS|EL|MP|PL|DM|EX|CS|TS|G|T|C|L|A|I|S|M|P|E|D|Q|K|V';
+const SHEET_RE=new RegExp('(^|[^A-Za-z0-9])(('+SHEET_PREFIXES+')([-–. ]?)(\\d{1,2}\\.\\d{1,3}[A-Z]?|\\d{3}[A-Z]?|\\d{2}))(?![A-Za-z0-9\'’"”]|\\.\\d|\\s*(?:MIN|PSI|GA|HR|LB|KSI|STEEL|BOLT|GRADE|MPA)\\b)','g');
+const SPEC_TOKENS=new Set(['A-36','A-53','A-123','A-153','A-307','A-325','A-490','A-500','A-572','A-615','A-653','A-706','A-992','C-90','C-150','C-270','C-476','C-578','C-612','C-665','C-920','C-955','D-226','E-84','E-90','E-96','E-119','E-136','E-283','E-330','E-331','E-413','E-492','E-547','E-779','E-814','E-1300','E-2357']);
+function sheetTokens(text){
+ const out=[];let m;SHEET_RE.lastIndex=0;
+ while((m=SHEET_RE.exec(text))){
+  const prefix=m[3],sep=m[4],num=m[5];
+  if(/^\d{2}$/.test(num)&&sep!=='-'&&sep!=='–')continue;
+  const index=m.index+m[1].length;
+  const before=text.slice(Math.max(0,index-12),index);
+  if(/(ASTM|ANSI|UL|NFPA|ISO|AWS|AISC|ACI|FM|SECTION|SPEC\.?|TYPE|NO\.|#|STC|IIC|NRC)\s*$/i.test(before))continue;
+  const norm=(prefix+'-'+num).toUpperCase();
+  if(SPEC_TOKENS.has(norm))continue;
+  out.push({index,raw:m[2],prefix:prefix.toUpperCase(),norm});
+ }
+ return out;
+}
+function detectSheet(p){
+ const toks=sheetTokens(p.text);if(!toks.length)return null;
+ const maxH=Math.max(...p.items.map(i=>i.h),.001);
+ let best=null,bestScore=-1;
+ toks.forEach(t=>{
+  const b=boxForRange(p,t.index,t.index+t.raw.length);if(!b)return;
+  const it=itemAt(p,t.index);
+  const standalone=!!it&&it.s.trim().replace(/–/g,'-').toUpperCase()===t.raw.trim().replace(/–/g,'-').toUpperCase();
+  const cx=b.x+b.w/2,cy=b.y+b.h/2;
+  let score=(it?it.h/maxH*6:0)+(cx>.6?2:0)+(cy>.6?2:0)+(cx>.75&&cy>.75?3:0)+(standalone?3:0);
+  if(score>bestScore){bestScore=score;best=Object.assign({},t,{box:b});}
+ });
+ return bestScore>=5?best:null;
+}
+function detectTitle(p){
+ const kw=/PLAN|ELEVATION|SECTION|SCHEDULE|DETAIL|NOTES|COVER|INDEX|LEGEND|DIAGRAM|SITE|ROOF|CEILING|LIFE SAFETY|ENLARGED|PARTITION|TYPES|SPECIFICATION|DEMOLITION|CODE|ANALYSIS/i;
+ const c=p.items.filter(it=>it.x>.55&&it.y>.5&&it.s.length>4&&it.s.length<90&&kw.test(it.s)).sort((a,b)=>b.h-a.h);
+ if(c[0])return c[0].s.replace(/\s+/g,' ').trim();
+ const any=p.items.filter(it=>it.s.length>6&&it.s.length<90&&kw.test(it.s)).sort((a,b)=>b.h-a.h);
+ return any[0]?any[0].s.replace(/\s+/g,' ').trim():'';
+}
+function classifyPage(text){
+ const t=(text||"").toLowerCase();
+ const rules=[
+  {name:"Cover / index",terms:["cover sheet","title sheet","project information","drawing list","list of drawings","drawing index","sheet index","index of drawings"]},
+  {name:"Code / life safety",terms:["life safety plan","life-safety plan","egress plan","means of egress","exit access","occupant load","code analysis","zoning analysis"]},
+  {name:"Floor plan",terms:["floor plan","first floor","second floor","ground floor","basement plan","enlarged plan","partition plan","demolition plan"]},
+  {name:"Reflected ceiling plan",terms:["reflected ceiling plan","ceiling plan","rcp"]},
+  {name:"Roof plan",terms:["roof plan"]},
+  {name:"Elevation",terms:["exterior elevation","interior elevation","building elevation","north elevation","south elevation","east elevation","west elevation"]},
+  {name:"Section",terms:["building section","wall section","section"]},
+  {name:"Schedule",terms:["door schedule","window schedule","finish schedule","hardware schedule","room schedule"]},
+  {name:"Details",terms:["details","detail"]},
+  {name:"Specifications / notes",terms:["technical specifications","general requirements","part 1 - general","part 2 - products","part 3 - execution","submittals"]},
+  {name:"Structural",terms:["structural plan","foundation plan","framing plan","structural notes"]}
+ ];
+ const scored=rules.map(r=>({name:r.name,score:r.terms.filter(k=>t.includes(k)).length})).sort((a,b)=>b.score-a.score);
+ return scored[0].score?scored[0].name:"Unclassified";
+}
+const INDEX_RE=/(drawing|sheet)\s+(index|list)|list\s+of\s+drawings|index\s+of\s+drawings|drawing\s+schedule/i;
+function parseIndex(pages){
+ const map=new Map(),idxPages=[];
+ pages.filter(p=>INDEX_RE.test(p.text)).forEach(p=>{
+  const toks=sheetTokens(p.text).filter(t=>t.index!==p.sheetIndex);
+  if(toks.length<3)return;
+  idxPages.push(p.page);
+  toks.forEach((t,i)=>{
+   if(map.has(t.norm))return;
+   const end=i+1<toks.length?toks[i+1].index:t.index+120;
+   const it=itemAt(p,t.index);
+   let seg=it?p.text.slice(t.index+t.raw.length,Math.min(end,it.end)):'';
+   if(it&&!sigWords(seg).length){
+    const row=p.items.filter(o=>o.start>=it.end&&o.start<end&&o.x>it.x&&Math.abs(o.y-it.y)<Math.max(it.h,o.h)*.7).sort((a,b)=>a.x-b.x).slice(0,4);
+    seg=row.map(o=>o.s).join(' ');
+   }
+   seg=seg.replace(/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b.*$/s,'');
+   const words=(seg.match(/[A-Za-z][A-Za-z&'\-\/]*/g)||[]).filter(w=>w.length>1||/^[&]$/.test(w));
+   map.set(t.norm,{title:words.slice(0,9).join(' ').toUpperCase(),page:p.page,box:boxForRange(p,t.index,t.index+t.raw.length),p});
+  });
+ });
+ return {map,idxPages};
+}
+const STOP=new Set(['AND','THE','OF','FOR','AT','TO','IN','ON','WITH','A','AN','&','NO','SHEET','DWG','DRAWING','ISSUED','ISSUE','REV','REVISION','DATE','X','BULLETIN','PERMIT','SET','CD','DD','SD','BID','FOR','CONSTRUCTION']);
+function sigWords(t){return uniq((t||'').toUpperCase().split(/[^A-Z]+/).filter(w=>w.length>2&&!STOP.has(w)));}
+
+// Dimension parsing: 3'-6", 7 1/2", 7-1/2", 7½", 42", 36 IN, 4'
+const DIM_RE=/(\d{1,2})\s*['’]\s*-?\s*(\d{1,2})(?:\s*[- ]\s*(\d{1,2})\/(\d{1,2})|\s*([½¼¾]))?\s*(?:["”]|'')|(\d{1,3})(?:\s*[- ]\s*(\d{1,2})\/(\d{1,2})|\s*([½¼¾]))?\s*(?:["”]|''|\s?IN\.?(?![A-Za-z])|\s?INCH(?:ES)?\b)|(\d{1,2})\s*['’](?!\s*-?\s*\d)/gi;
+const FRAC={'½':.5,'¼':.25,'¾':.75};
+function parseDims(str){
+ const out=[];let m;DIM_RE.lastIndex=0;
+ while((m=DIM_RE.exec(str))){
+  if(m.index>0&&/[\/\d.]/.test(str[m.index-1]))continue;
+  let v;
+  if(m[1]!==undefined)v=+m[1]*12+(+m[2])+(m[3]?+m[3]/+m[4]:0)+(FRAC[m[5]]||0);
+  else if(m[6]!==undefined)v=+m[6]+(m[7]?+m[7]/+m[8]:0)+(FRAC[m[9]]||0);
+  else v=+m[10]*12;
+  out.push({v,index:m.index,raw:m[0].trim()});
+ }
+ return out;
+}
+function fmtIn(v){
+ if(v>=24&&Math.abs(v%12)<0.01)return (v/12)+"'-0\"";
+ if(v>=24){const ft=Math.floor(v/12),inch=+(v-ft*12).toFixed(2);return ft+"'-"+inch+'"';}
+ return (+v.toFixed(2))+'"';
+}
+
+// Code-governed dimension rules. range filters out unrelated numbers near the keyword.
+const DIM_RULES=[
+ {cat:'EG',name:'Stair riser height',kw:/\bRISERS?\b/gi,range:[3,12],bad:v=>v>7||v<4,limit:'4" min / 7" max',sev:'Major',cite:'IBC 2021 §1011.5.2',note:'Group R-3 and dwelling-unit stairs in R-2 may use 7¾" max (IBC 1011.5.2 Exc. 3). Confirm the occupancy.'},
+ {cat:'EG',name:'Stair tread depth',kw:/\bTREADS?\b/gi,range:[6,20],bad:v=>v<11,limit:'11" min',sev:'Major',cite:'IBC 2021 §1011.5.2',note:'Group R-3 and dwelling-unit stairs in R-2 may use 10" min (Exc. 3).'},
+ {cat:'EG',name:'Handrail height',kw:/\bHANDRAILS?\b|\bHAND\s+RAILS?\b/gi,ctx:/A\.?F\.?F|ABOVE|HEIGHT|HT\.?|HIGH|NOSING|MIN|MAX/i,range:[20,48],bad:v=>v<34||v>38,limit:'34"–38" above stair nosings / ramp surface',sev:'Major',cite:'IBC 2021 §1014.2 · 2010 ADA §505.4'},
+ {cat:'EG',name:'Guard height',kw:/\bGUARD(?:RAIL)?S?\b|\bGUARD\s+RAILS?\b/gi,range:[24,60],bad:v=>v<42,limit:'42" min',sev:'Major',cite:'IBC 2021 §1015.3',note:'Within R-2 / R-3 dwelling units, 36" may be permitted (Exc. 1).'},
+ {cat:'EG',name:'Stair headroom',kw:/\bHEAD\s?ROOM\b|\bHEAD\s+HEIGHT\b|\bHEAD\s+CLEARANCE\b/gi,range:[60,120],bad:v=>v<80,limit:'80" (6\'-8") min',sev:'Major',cite:'IBC 2021 §1011.3 · §1003.2'},
+ {cat:'EG',name:'Corridor width',kw:/\bCORRIDORS?\b/gi,ctx:/WIDTH|WIDE|CLEAR|CLR\.?|MIN/i,range:[24,144],bad:v=>v<44,limit:'44" min (36" where serving < 50 occupants)',sev:v=>v<36?'Major':'Minor',cite:'IBC 2021 §1020.3 (Table 1020.3)'},
+ {cat:'AC',name:'Door clear width',kw:/\b(?:DOORS?|OPENINGS?|DOORWAYS?)\b/gi,ctx:/CLEAR|CLR\.?/i,range:[20,48],bad:v=>v<32,limit:'32" min clear',sev:'Major',cite:'IBC 2021 §1010.1.1 · 2010 ADA §404.2.3'},
+ {cat:'AC',name:'Accessible route width',kw:/\bACCESSIBLE\s+(?:ROUTE|PATH)\b/gi,range:[24,96],bad:v=>v<36,limit:'36" min clear',sev:'Major',cite:'2010 ADA §403.5.1 · ICC A117.1 §403.5.1'},
+ {cat:'AC',name:'Wheelchair turning space',kw:/\bTURNING\s+(?:SPACE|CIRCLE|RADIUS)\b|\bTURN(?:ING)?\s+CIRCLE\b/gi,range:[30,84],bad:v=>v<60,limit:'60" diameter min',sev:'Major',cite:'2010 ADA §304.3.1'},
+ {cat:'AC',name:'Water closet centerline',kw:/\bWATER\s+CLOSETS?\b|\bW\.C\.?|\bTOILETS?\b/gi,ctx:/C\.?\s?L\.?\b|CENTER\s?LINE|CTR\.?/i,range:[10,30],bad:v=>v<16||v>18,limit:'16"–18" from side wall to centerline',sev:'Major',cite:'2010 ADA §604.2'},
+ {cat:'AC',name:'Grab bar height',kw:/\bGRAB\s+BARS?\b/gi,ctx:/A\.?F\.?F|ABOVE|HEIGHT|HT\.?|HIGH|MOUNT/i,range:[24,48],bad:v=>v<33||v>36,limit:'33"–36" above floor to top of gripping surface',sev:'Major',cite:'2010 ADA §609.4'},
+ {cat:'AC',name:'Mirror height',kw:/\bMIRRORS?\b/gi,ctx:/A\.?F\.?F|ABOVE|BOTTOM|HEIGHT|HT\.?|MOUNT|REFLECT/i,range:[30,60],bad:v=>v>40,limit:'40" max to bottom of reflecting surface',sev:'Minor',cite:'2010 ADA §603.3'},
+ {cat:'AC',name:'Lavatory rim height',kw:/\bLAV(?:ATORY|ATORIES|S)?\b\.?/gi,ctx:/RIM|A\.?F\.?F|COUNTER|HEIGHT|HT\.?/i,range:[26,40],bad:v=>v>34,limit:'34" max to rim or counter surface',sev:'Major',cite:'2010 ADA §606.3'},
+ {cat:'AC',name:'Operable parts height',kw:/\bOPERABLE\s+PARTS?\b|\b(?:LIGHT\s+)?SWITCHES\b|\bTHERMOSTATS?\b|\bCARD\s+READERS?\b/gi,ctx:/A\.?F\.?F|ABOVE|HEIGHT|HT\.?|MOUNT|MAX/i,range:[12,72],bad:v=>v>48,limit:'48" max (unobstructed forward / side reach)',sev:'Minor',cite:'2010 ADA §308.2.1 · §308.3.1 · §309.3'}
+];
+function ruleSeverity(r,v){return typeof r.sev==='function'?r.sev(v):r.sev;}
+function checkDimensions(pages,on){
+ pages.forEach(p=>{
+  const T=p.text;if(!T)return;
+  const seen=new Set();
+  DIM_RULES.forEach(r=>{
+   if(!on(r.cat))return;
+   r.kw.lastIndex=0;let m,count=0;
+   while((m=r.kw.exec(T))&&count<6){
+    const aStart=m.index+m[0].length,after=T.slice(aStart,aStart+55),before=T.slice(Math.max(0,m.index-35),m.index);
+    if(r.ctx&&!r.ctx.test(before+' '+m[0]+' '+after))continue;
+    const inRange=d=>d.v>=r.range[0]&&d.v<=r.range[1];
+    let d=parseDims(after).find(inRange),dStart;
+    if(d)dStart=aStart+d.index;
+    else{const bd=parseDims(before).filter(inRange).pop();if(bd){d=bd;dStart=m.index-before.length+bd.index;}}
+    if(!d||!r.bad(d.v))continue;
+    const key=r.name+'|'+d.v.toFixed(2);if(seen.has(key))continue;seen.add(key);count++;
+    const s=Math.min(m.index,dStart),e=Math.max(aStart,dStart+d.raw.length);
+    addFinding(Object.assign(findAt(p,s,e),{cat:r.cat,check:r.name,sev:ruleSeverity(r,d.v),conf:'Medium',
+     issue:r.name+' noted as '+fmtIn(d.v)+'. Required: '+r.limit+'.',
+     detail:'The note or dimension on this sheet doesn\'t meet the model-code limit. Check the drawn condition and correct the note or the design.'+(r.note?' '+r.note:''),cite:r.cite}));
+   }
+  });
+  // Ramp running slope stated as a ratio or percentage.
+  const rampRe=/\bRAMPS?\b/gi;let m;
+  while((m=rampRe.exec(T))){
+   const win=T.slice(m.index,m.index+70);
+   const ratio=win.match(/1\s*:\s*(\d{1,2}(?:\.\d+)?)/),pct=win.match(/(\d{1,2}(?:\.\d+)?)\s*%/);
+   let bad=null;
+   if(ratio&&+ratio[1]>0&&+ratio[1]<12)bad='1:'+ratio[1];
+   else if(!ratio&&pct&&+pct[1]>8.34&&+pct[1]<25)bad=pct[1]+'%';
+   if(bad&&!seen.has('ramp'+bad)){
+    seen.add('ramp'+bad);
+    const off=m.index+win.indexOf(ratio?ratio[0]:pct[0]);
+    addFinding(Object.assign(findAt(p,m.index,off+6),{cat:'AC',check:'Ramp running slope',sev:'Major',conf:'Medium',issue:'Ramp slope noted as '+bad+'. Maximum running slope is 1:12 (8.33%).',detail:'A walking surface steeper than 1:20 is a ramp and can\'t exceed 1:12. Cross slope is limited to 1:48 (IBC 1012.3) and the rise per run to 30" (IBC 1012.4).',cite:'IBC 2021 §1012.2 · 2010 ADA §405.2'}));
+   }
+  }
  });
 }
 
+// Stated occupant loads vs. exits and egress width.
+function checkEgressStatements(pages){
+ const OL=/OCC(?:UPANT|\.)?\s*LOAD[^0-9\n]{0,18}?(\d{1,5})(?![\d.'"])/gi;
+ const EX=/(?:NO\.?\s+OF\s+|NUMBER\s+OF\s+)?(?:EXITS?|MEANS\s+OF\s+EGRESS)\s*(?:PROVIDED|PROV['’]?D\.?)\s*[:=\-]?\s*(\d{1,2})\b|\b(\d{1,2})[ \t]+EXITS?\s+PROVIDED/gi;
+ const WD=/(?:EGRESS|EXIT)\s+(?:WIDTH|CAPACITY)\s+PROVIDED|(?:WIDTH|CAPACITY)\s+PROVIDED/gi;
+ pages.forEach(p=>{
+  const T=p.text;if(!T)return;
+  let m,maxOl=0,olAt=-1;OL.lastIndex=0;
+  while((m=OL.exec(T))){const v=+m[1];if(v>maxOl&&v<100000){maxOl=v;olAt=m.index;}}
+  if(!maxOl)return;
+  EX.lastIndex=0;
+  while((m=EX.exec(T))){
+   const n=+(m[1]||m[2]),need=requiredExitsFor(maxOl);
+   if(n<need){
+    addFinding(Object.assign(findAt(p,m.index,m.index+m[0].length),{cat:'EG',check:'Number of exits',sev:'Critical',conf:'Medium',issue:n+' exit(s) stated for an occupant load of '+maxOl+'. At least '+need+' required.',detail:'Spaces or stories with 50 or more occupants need at least 2 exits, more than 500 need 3, and more than 1,000 need 4. Confirm which occupant load the exit count serves.',cite:'IBC 2021 §1006.2.1 · §1006.3.3'}));
+    break;
+   }
+  }
+  WD.lastIndex=0;
+  while((m=WD.exec(T))){
+   const d=parseDims(T.slice(m.index+m[0].length,m.index+m[0].length+30))[0];
+   if(!d)continue;
+   const need=maxOl*0.2;
+   if(d.v<need){
+    addFinding(Object.assign(findAt(p,m.index,m.index+m[0].length+12),{cat:'EG',check:'Egress width',sev:'Major',conf:'Low',issue:'Egress width provided ('+fmtIn(d.v)+') is less than '+maxOl+' occupants × 0.2 in = '+need.toFixed(1)+'".',detail:'Stairways need 0.3 in per occupant. Confirm which components the stated width covers and that no single exit loses more than half its capacity (IBC 1005.5).',cite:'IBC 2021 §1005.3.2'}));
+    break;
+   }
+  }
+ });
+}
 
-// PHASE 6 PDF + AI REVIEW
-let uploadedPdfText = "";
-let uploadedPdfName = "";
-let uploadedPdfUrl = "";
-let latestPdfReview = "";
-let phase7PageRecords = [];
-let phase7DocumentPageCount = 0;
+// Plumbing fixture tables stated in the set, and a calculated check against stated occupancy/load.
+function detectPlumbingKey(text){
+ const m=text.match(/(?:OCCUPANCY|USE)\s+(?:GROUP|CLASSIFICATION)S?\s*[:\-]?\s*(?:GROUP\s*)?\(?([ABEFMS])\s*-?\s*(\d)?\)?/i);
+ if(!m)return null;
+ const g=m[1].toUpperCase(),n=m[2];
+ if(g==='A')return n==='1'?'A-1':n==='2'?'A-2R':n==='3'?'A-3':null;
+ return {B:'B',E:'E',F:'F',M:'M',S:'S'}[g]||null;
+}
+function checkPlumbing(pages){
+ const FX=/(WATER\s*CLOSETS?|W\.?\s?C\.?['’]?S?|TOILETS?|LAVATOR(?:Y|IES)|LAVS?\.?|URINALS?|DRINKING\s*FOUNTAINS?|SERVICE\s*SINKS?|MOP\s*SINKS?)[^\n]{0,45}?REQ(?:UIRED|['’]?D)\.?\s*[:=]?\s*(\d{1,3})[^\n]{0,45}?PROV(?:IDED|['’]?D)\.?\s*[:=]?\s*(\d{1,3})/gi;
+ let stated={wc:0,lav:0,any:false,first:null};
+ pages.forEach(p=>{
+  const T=p.text;if(!T)return;let m;FX.lastIndex=0;
+  while((m=FX.exec(T))){
+   const req=+m[2],prov=+m[3],type=m[1].toUpperCase();
+   stated.any=true;stated.first=stated.first||{p,i:m.index,len:m[0].length};
+   if(/W\.?\s?C|WATER|TOILET/.test(type))stated.wc+=req;
+   if(/LAV/.test(type))stated.lav+=req;
+   if(prov<req)addFinding(Object.assign(findAt(p,m.index,m.index+m[0].length),{cat:'PL',check:'Fixtures provided < required',sev:'Major',conf:'Medium',issue:m[1].replace(/\s+/g,' ').trim()+': '+prov+' provided, '+req+' required.',detail:'The fixture table on this sheet shows fewer fixtures provided than required.',cite:PLUMBING_CITE}));
+  }
+ });
+ const all=pages.map(p=>p.text).join('\n');
+ const key=detectPlumbingKey(all);
+ const tot=all.match(/TOTAL\s+(?:BUILDING\s+|FLOOR\s+|TENANT\s+)?OCC(?:UPANT|\.)?\s*LOAD[^0-9\n]{0,18}?(\d{1,5})/i);
+ let load=tot?+tot[1]:0;
+ if(!load){const re=/OCC(?:UPANT|\.)?\s*LOAD[^0-9\n]{0,18}?(\d{1,5})(?![\d.'"])/gi;let m;while((m=re.exec(all)))load=Math.max(load,+m[1]);}
+ if(!key||!load)return;
+ const r=plumbingRequired(key,load,50);
+ const summary='Occupancy '+PLUMBING[key].label.split(' ')[0]+', occupant load '+load+' → '+r.wcM+' + '+r.wcF+' WC, '+r.lavM+' + '+r.lavF+' lavatories, '+r.df+' drinking fountain(s), '+r.ss+' service sink (men + women, 50/50 split).';
+ if(stated.any){
+  const p=stated.first.p;
+  if(stated.wc&&stated.wc<r.wcM+r.wcF)addFinding(Object.assign(findAt(p,stated.first.i,stated.first.i+stated.first.len),{cat:'PL',check:'Required fixture count',sev:'Major',conf:'Low',issue:'Fixture table lists '+stated.wc+' water closets required; the calculation gives '+(r.wcM+r.wcF)+'.',detail:summary+' Confirm the occupant load and Table 2902.1 row used on the drawings.',cite:PLUMBING_CITE}));
+  if(stated.lav&&stated.lav<r.lavM+r.lavF)addFinding(Object.assign(findAt(p,stated.first.i,stated.first.i+stated.first.len),{cat:'PL',check:'Required fixture count',sev:'Major',conf:'Low',issue:'Fixture table lists '+stated.lav+' lavatories required; the calculation gives '+(r.lavM+r.lavF)+'.',detail:summary,cite:PLUMBING_CITE}));
+ }else if(!/PLUMBING\s+FIXTURE/i.test(all)){
+  addFinding({cat:'PL',check:'No fixture count table',sev:'Minor',conf:'Medium',page:pages[0].page,sheet:sheetLabel(pages[0]),issue:'No plumbing fixture count table found in the set.',detail:'Code analysis sheets usually include a required vs. provided fixture table. '+summary,cite:PLUMBING_CITE});
+ }
+}
 
-function phase7ClassifyPage(text){
- const t=(text||"").toLowerCase();
- const rules=[
-  {name:"Cover / title sheet",terms:["cover sheet","title sheet","project information","architects","engineers","drawing list","list of drawings","sheet index"]},
-  {name:"Floor plan",terms:["floor plan","architectural plan","first floor plan","second floor plan","ground floor plan","basement plan"]},
-  {name:"Life-safety / egress plan",terms:["life safety plan","life-safety plan","egress plan","means of egress","exit access","occupant load"]},
-  {name:"Reflected ceiling plan",terms:["reflected ceiling plan","ceiling plan","rcp"]},
-  {name:"Building section",terms:["building section","wall section","section detail"]},
-  {name:"Elevation",terms:["exterior elevation","interior elevation","building elevation"]},
-  {name:"Door / window schedule",terms:["door schedule","window schedule","door and frame","hardware schedule"]},
-  {name:"Specifications / notes",terms:["technical specifications","general requirements","product data","execution","submittals","air barrier","masonry"]},
-  {name:"Structural drawing",terms:["structural plan","foundation plan","framing plan","structural notes"]}
- ];
- const scored=rules.map(r=>({name:r.name,hits:r.terms.filter(k=>t.includes(k)),score:r.terms.filter(k=>t.includes(k)).length}));
- scored.sort((a,b)=>b.score-a.score);
- const top=scored[0], second=scored[1];
- if(!top || top.score===0)return {type:"Unclassified",confidence:"Low",score:0,reason:"No strong drawing-type keywords found."};
- const confidence=top.score>=3 && top.score>second.score?"High":top.score>second.score?"Medium":"Low";
- return {type:top.name,confidence,score:top.score,reason:"Matched: "+top.hits.slice(0,4).join(", ")};
+// Title blocks and drawing index.
+function checkTitleBlocks(pages,index){
+ const bySheet={};
+ pages.forEach(p=>{
+  if(!p.text.trim()){addFinding({cat:'TB',check:'Unsearchable page',sev:'Info',conf:'High',page:p.page,sheet:sheetLabel(p),issue:'No searchable text on this page, so it was not reviewed.',detail:'The page may be a scanned image. Run OCR on the set, or export it again from Revit/CAD as a vector PDF, so the text-based checks can read it.'});return;}
+  if(!p.sheet&&!p.isDoc)addFinding({cat:'TB',check:'Missing sheet number',sev:'Major',conf:'Medium',page:p.page,sheet:sheetLabel(p),issue:'No sheet number detected in the title block.',detail:'Every drawing sheet needs a unique sheet number in the title block that matches the drawing index.',box:{x:.72,y:.72,w:.27,h:.27}});
+  if(p.sheet)(bySheet[p.sheet]=bySheet[p.sheet]||[]).push(p);
+ });
+ Object.entries(bySheet).forEach(([s,ps])=>{
+  if(ps.length>1)addFinding({cat:'TB',check:'Duplicate sheet number',sev:'Critical',conf:'High',page:ps[1].page,sheet:s,box:ps[1].sheetBox,issue:'Sheet number '+s+' appears on '+ps.length+' pages (pages '+ps.map(p=>p.page).join(', ')+').',detail:'Renumber the duplicate, or remove the duplicate page from the issue. References to '+s+' are ambiguous until this is fixed.'});
+ });
+ const idx=index.map;
+ if(idx.size>=3){
+  pages.forEach(p=>{
+   if(p.sheet&&!idx.has(p.sheet)&&!index.idxPages.includes(p.page))addFinding({cat:'TB',check:'Sheet not in index',sev:'Major',conf:'Medium',page:p.page,sheet:p.sheet,box:p.sheetBox,issue:'Sheet '+p.sheet+' is in the set but not in the drawing index.',detail:'Add the sheet to the drawing index, or correct the sheet number in the title block.'});
+  });
+  idx.forEach((v,s)=>{
+   if(!bySheet[s])addFinding({cat:'TB',check:'Indexed sheet missing',sev:'Major',conf:'Medium',page:v.page,sheet:sheetLabel(v.p),box:v.box,issue:'Drawing index lists '+s+(v.title?' "'+v.title+'"':'')+', but no page in this set has that sheet number.',detail:'The sheet may be missing from the PDF, renumbered, or meant for a later issue. Update the index or include the sheet.'});
+  });
+  idx.forEach((v,s)=>{
+   const ps=bySheet[s];if(!ps||!v.title)return;
+   const words=sigWords(v.title);if(words.length<2)return;
+   const pt=ps[0].text.toUpperCase();
+   const hit=words.filter(w=>pt.includes(w)).length;
+   if(hit/words.length<0.6)addFinding({cat:'TB',check:'Title differs from index',sev:'Minor',conf:'Low',page:ps[0].page,sheet:s,box:ps[0].sheetBox,issue:'Index title for '+s+' is "'+v.title+'", but those words don\'t appear on the sheet.',detail:'Detected title on sheet: "'+(ps[0].title||'not detected')+'". Make the title block and the drawing index match.'});
+  });
+ }else if(pages.filter(p=>p.drawing).length>=4){
+  addFinding({cat:'TB',check:'No drawing index',sev:'Minor',conf:'Medium',page:pages[0].page,sheet:sheetLabel(pages[0]),issue:'No drawing index (list of drawings) found in the set.',detail:'Without an index, the review can\'t confirm that every issued sheet is present. Add a list of drawings to the cover sheet.'});
+ }
+ // Project number consistency
+ const PN=/(?:PROJECT|PROJ\.?|JOB|COMM(?:ISSION)?\.?)\s*(?:NO\.?|NUMBER|#)\s*[:.]?\s*([A-Z0-9][A-Z0-9.\-\/]{2,14})/i;
+ const pn=pages.map(p=>{const m=p.text.match(PN);return m?{p,v:m[1].toUpperCase().replace(/[.\-]+$/,''),i:p.text.search(PN)}:null;}).filter(Boolean);
+ if(pn.length>=3){
+  const counts={};pn.forEach(x=>counts[x.v]=(counts[x.v]||0)+1);
+  const mode=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+  if(counts[mode]>=pn.length*0.6)pn.filter(x=>x.v!==mode).forEach(x=>addFinding(Object.assign(findAt(x.p,x.i,x.i+30),{cat:'TB',check:'Project number mismatch',sev:'Major',conf:'Medium',issue:'Project number "'+x.v+'" differs from the rest of the set ("'+mode+'").',detail:'The sheet may come from another project or an earlier template. Correct the title block.'})));
+ }
+ // Issue date consistency (title-block region)
+ const DATE=/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/g;
+ const dated=pages.map(p=>{const ds=[];let m;DATE.lastIndex=0;while((m=DATE.exec(p.text))){const b=boxForRange(p,m.index,m.index+m[0].length);if(b&&b.x>.55&&b.y>.45)ds.push({v:(+m[1])+'/'+(+m[2])+'/'+(m[3].length===2?'20'+m[3]:m[3]),i:m.index});}return ds.length?{p,ds}:null;}).filter(Boolean);
+ if(dated.length>=3){
+  const counts={};dated.forEach(x=>uniq(x.ds.map(d=>d.v)).forEach(v=>counts[v]=(counts[v]||0)+1));
+  const mode=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+  if(counts[mode]>=dated.length*0.6)dated.filter(x=>!x.ds.some(d=>d.v===mode)).forEach(x=>addFinding(Object.assign(findAt(x.p,x.ds[0].i,x.ds[0].i+10),{cat:'TB',check:'Issue date mismatch',sev:'Info',conf:'Low',issue:'Title-block date '+x.ds[0].v+' differs from the date on most sheets ('+mode+').',detail:'Confirm the sheet was reissued with this package, and that its revision block and issue date are current.'})));
+ }
+ // Scale on drawing sheets
+ pages.forEach(p=>{
+  if(!p.drawing||!/Floor plan|Code \/ life safety|Reflected|Roof plan|Elevation|Section|Details/.test(p.cls))return;
+  if(p.cls==='Code / life safety'&&!/\bPLAN\b/i.test(p.text))return;
+  if(!/SCALE|N\.?\s?T\.?\s?S\.?\b|NOT\s+TO\s+SCALE|\d+\/\d+\s*["”]\s*=\s*1\s*['’]|\d\s*["”]\s*=\s*1\s*['’]|1\s*:\s*\d{2,3}\b/i.test(p.text))
+   addFinding({cat:'TB',check:'Missing scale',sev:'Minor',conf:'Medium',page:p.page,sheet:sheetLabel(p),box:p.sheetBox,issue:'No drawing scale found on this '+p.cls.toLowerCase()+' sheet.',detail:'Every scaled drawing should state its scale (or NTS) under the drawing title.'});
+ });
 }
-function phase7FindSheetCandidates(text){
- const lines=(text||"").split(/\n/).map(x=>x.trim()).filter(Boolean),found=[];
- const patterns=[/\b([A-Z]{1,3}\s*[-–]\s*\d{2,4}[A-Z]?)\b/g,/\b([A-Z]{1,3}\d{2,4}[A-Z]?)\b/g,/\b(S\d{1,3}|M\d{1,3}|E\d{1,3}|P\d{1,3}|FP\d{1,3}|LS\d{1,3})\b/g];
- for(const line of lines)for(const pattern of patterns){pattern.lastIndex=0;let m;while((m=pattern.exec(line))!==null){const value=m[1].replace(/\s+/g,"");if(!found.some(x=>x.value===value))found.push({value,line:line.slice(0,140)});}}
- return found.slice(0,8);
+
+// Sheet references across the set.
+function checkReferences(pages,index){
+ const present=new Set(pages.map(p=>p.sheet).filter(Boolean));
+ index.map.forEach((v,s)=>present.add(s));
+ if(!present.size)return;
+ const disc=new Set([...present].map(s=>s.split('-')[0]));
+ const missing=new Map(),other=new Map();
+ pages.forEach(p=>{
+  if(index.idxPages.includes(p.page))return;
+  sheetTokens(p.text).forEach(t=>{
+   if(t.index===p.sheetIndex||t.norm===p.sheet||present.has(t.norm))return;
+   const inDisc=disc.has(t.prefix),bucket=inDisc?missing:other,key=inDisc?t.norm:t.prefix;
+   if(!bucket.has(key))bucket.set(key,[]);
+   bucket.get(key).push({p,t});
+  });
+ });
+ missing.forEach((refs,s)=>{
+  const f=refs[0];
+  addFinding(Object.assign(findAt(f.p,f.t.index,f.t.index+f.t.raw.length),{cat:'XR',check:'Reference to missing sheet',sev:'Major',conf:'Medium',issue:s+' is referenced but isn\'t in this set or the drawing index.',detail:'Referenced on '+listPages(refs.map(r=>r.p))+' ('+refs.length+' reference'+(refs.length>1?'s':'')+'). The target may have been renumbered or deleted, or left out of this issue. Correct the callout or add the sheet.'}));
+ });
+ other.forEach((refs,d)=>{
+  if(refs.length<2)return;
+  const f=refs[0];
+  addFinding(Object.assign(findAt(f.p,f.t.index,f.t.index+f.t.raw.length),{cat:'XR',check:'Consultant sheets not in set',sev:'Info',conf:'Low',issue:refs.length+' references to '+d+'-series sheets ('+uniq(refs.map(r=>r.t.norm)).slice(0,6).join(', ')+'), which aren\'t in this set.',detail:'Confirm the consultant drawings are coordinated with this issue, and that the referenced sheet numbers are current.'}));
+ });
 }
-function phase7PageTitle(text){
- const lines=(text||"").split(/\n/).map(x=>x.trim()).filter(x=>x.length>4);
- const useful=lines.filter(x=>!/^page\s+\d+/i.test(x)&&!/www\.|phone|fax|copyright/i.test(x));
- return (useful.find(x=>/plan|elevation|section|schedule|detail|drawing|architectural|life safety/i.test(x))||useful[0]||"No searchable text detected").slice(0,115);
+
+// Keynotes: CSI-format keynote codes, e.g. 09 21 16.A1
+const KN_RE=/(^|[^0-9A-Za-z.])(\d{2}\s?\d{2}\s?\d{2}(?:\.\d{2})?\.[A-Z]{1,2}\d{0,3})(?![A-Za-z0-9])/g;
+function checkKeynotes(pages){
+ const defsAll=new Map();
+ pages.forEach(p=>{
+  const T=p.text;if(!T)return;
+  const occ=[];let m;KN_RE.lastIndex=0;
+  while((m=KN_RE.exec(T))){
+   const idx=m.index+m[1].length,code=m[2].replace(/\s/g,''),endI=idx+m[2].length;
+   const after=T.slice(endI,endI+160),nk=after.search(/\d{2}\s?\d{2}\s?\d{2}(?:\.\d{2})?\.[A-Z]/);
+   const seg=(nk>=0?after.slice(0,nk):after).replace(/^[\s:\-–—.]+/,'');
+   // A legend entry has its description in the same text run, or in the next run on the same row.
+   const it=itemAt(p,idx);
+   let rest=it?p.text.slice(endI,it.end):'';
+   const nk2=rest.search(/\d{2}\s?\d{2}\s?\d{2}(?:\.\d{2})?\.[A-Z]/);if(nk2>=0)rest=rest.slice(0,nk2);
+   if(it&&!/[A-Za-z]{3}/.test(rest)){
+    const nxt=p.items.find(o=>o.start>=it.end);
+    if(nxt&&Math.abs(nxt.y-it.y)<Math.max(it.h,nxt.h)*.7&&nxt.x>it.x&&nxt.x-(it.x+it.w)<.06)rest=nxt.s;
+   }
+   const words=(rest.slice(0,60).match(/[A-Za-z]{2,}/g)||[]);
+   const isDef=words.length>=2&&words.join('').length>=10;
+   occ.push({code,idx,end:endI,isDef,desc:isDef?rest.replace(/^[\s:\-–—.]+/,'').replace(/\s+/g,' ').trim().slice(0,90):''});
+  }
+  if(!occ.length)return;
+  const defs=new Map(),tags=new Map();
+  occ.forEach(o=>{const t=o.isDef?defs:tags;if(!t.has(o.code))t.set(o.code,o);});
+  const hasLegend=/KEY\s?NOTES?|KEYED\s+NOTES/i.test(T);
+  if(!defs.size&&!hasLegend){
+   const o=occ[0];
+   addFinding(Object.assign(findAt(p,o.idx,o.end),{cat:'KN',check:'Keynote legend missing',sev:'Major',conf:'Medium',issue:tags.size+' keynote tag(s) on this sheet but no keynote legend.',detail:'Tags found: '+[...tags.keys()].slice(0,10).join(', ')+'. Add a keynote legend to the sheet so the tags can be read.'}));
+   return;
+  }
+  tags.forEach((o,code)=>{
+   if(!defs.has(code))addFinding(Object.assign(findAt(p,o.idx,o.end),{cat:'KN',check:'Keynote not in legend',sev:'Major',conf:'Medium',issue:'Keynote '+code+' is tagged on the drawing but isn\'t in this sheet\'s keynote legend.',detail:'Add the keynote to the legend, or correct the tag. The contractor can\'t read an undefined keynote.'}));
+  });
+  const unused=[...defs.keys()].filter(c=>!tags.has(c));
+  if(unused.length>8&&unused.length>defs.size*0.6){
+   const o=defs.get(unused[0]);
+   addFinding(Object.assign(findAt(p,o.idx,o.end),{cat:'KN',check:'Project-wide keynote legend',sev:'Info',conf:'Low',issue:unused.length+' of '+defs.size+' legend entries aren\'t tagged on this sheet.',detail:'The legend may list every keynote in the project rather than this sheet\'s. Consider a by-sheet keynote legend.'}));
+  }else unused.forEach(c=>{const o=defs.get(c);addFinding(Object.assign(findAt(p,o.idx,o.end),{cat:'KN',check:'Unused keynote',sev:'Minor',conf:'Medium',issue:'Keynote '+c+' is in the legend but isn\'t tagged on this sheet.',detail:'Remove the unused legend entry, or add the missing tag to the drawing.'}));});
+  defs.forEach((o,code)=>{if(!defsAll.has(code))defsAll.set(code,[]);defsAll.get(code).push({p,o});});
+ });
+ const norm=d=>(d.toUpperCase().match(/[A-Z0-9]+/g)||[]).slice(0,4).join(' ');
+ defsAll.forEach((arr,code)=>{
+  const distinct=uniq(arr.map(a=>norm(a.o.desc))).filter(Boolean);
+  if(distinct.length>1){
+   const a=arr.find(x=>norm(x.o.desc)!==norm(arr[0].o.desc));
+   addFinding(Object.assign(findAt(a.p,a.o.idx,a.o.end),{cat:'KN',check:'Keynote description conflict',sev:'Major',conf:'Medium',issue:'Keynote '+code+' is described differently on different sheets.',detail:arr.slice(0,4).map(x=>sheetLabel(x.p)+': "'+x.o.desc.slice(0,60)+'"').join(' · ')+'. Use one keynote file for the whole project.'}));
+  }
+ });
 }
-function phase7RenderIndex(){
- const summary=document.getElementById("phase7IndexSummary");
- if(!summary)return;
- const possible=phase7PageRecords.filter(p=>!["Cover / title sheet","Specifications / notes","Unclassified"].includes(p.classification.type));
- const scanned=phase7PageRecords.filter(p=>!p.text.trim());
- summary.innerHTML="<strong>Document summary</strong><br>"+phase7DocumentPageCount+" pages processed · "+possible.length+" possible drawing pages · "+scanned.length+" pages without selectable text.";
+
+// Door schedule vs. plans; hardware sets referenced vs. defined.
+function checkSchedules(pages){
+ const sched=pages.filter(p=>/DOOR\s+SCHEDULE/i.test(p.text));
+ if(sched.length){
+  const MARK=/(^|[^A-Za-z0-9\-\/.'"’”])([A-Z]?\d{3}[A-Z]?|[A-Z]\d{2}[A-Z]?)(?![0-9'’"”\/.\-]|\s*(?:MIN|MINUTE|HR|PSF|LBS?|DEG)\b)/g;
+  const marks=new Map();
+  sched.forEach(p=>{
+   const sheetSet=new Set(sheetTokens(p.text).map(t=>t.index));
+   let m;MARK.lastIndex=0;
+   while((m=MARK.exec(p.text))){const i=m.index+m[1].length;if(sheetSet.has(i))continue;if(!marks.has(m[2]))marks.set(m[2],{p,i,len:m[2].length});}
+  });
+  const plans=pages.filter(p=>!sched.includes(p)&&/Floor plan|Code \/ life safety|Unclassified/.test(p.cls));
+  if(plans.length&&marks.size>=3){
+   const planText=plans.map(p=>' '+p.text+' ').join(' ');
+   const missing=[...marks.keys()].filter(k=>!new RegExp('(^|[^A-Za-z0-9])'+k+'(?![A-Za-z0-9])').test(planText));
+   if(missing.length&&missing.length<=marks.size*0.5){
+    const f=marks.get(missing[0]);
+    addFinding(Object.assign(findAt(f.p,f.i,f.i+f.len),{cat:'SC',check:'Door not on plans',sev:'Minor',conf:'Low',issue:missing.length+' door mark(s) in the door schedule weren\'t found on any plan: '+missing.slice(0,20).join(', ')+(missing.length>20?'…':'')+'.',detail:'Check whether these doors were deleted or renumbered on the plans, or are missing their tags.'}));
+   }
+  }
+ }
+ const HWREF=/\b(?:HW|HDW|HDWR)\s*(?:SET|GRP|GROUP)?\s*[-#.:]?\s*(\d{1,3}[A-Z]?)\b/gi;
+ const HWDEF=/HARDWARE\s+(?:SET|GROUP|HEADING)\s*(?:NO\.?|#)?\s*[:\-]?\s*(\d{1,3}[A-Z]?)\b/gi;
+ const defs=new Set();
+ pages.forEach(p=>{let m;HWDEF.lastIndex=0;while((m=HWDEF.exec(p.text)))defs.add(m[1].toUpperCase());});
+ if(defs.size){
+  const refs=new Map();
+  pages.forEach(p=>{let m;HWREF.lastIndex=0;while((m=HWREF.exec(p.text))){const k=m[1].toUpperCase();if(!refs.has(k))refs.set(k,{p,i:m.index,len:m[0].length});}});
+  refs.forEach((r,k)=>{if(!defs.has(k))addFinding(Object.assign(findAt(r.p,r.i,r.i+r.len),{cat:'SC',check:'Undefined hardware set',sev:'Major',conf:'Medium',issue:'Hardware set '+k+' is referenced but not defined.',detail:'Defined sets: '+[...defs].slice(0,15).join(', ')+'. Add the hardware set, or correct the door schedule.'}));});
+ }
 }
-// PHASE 9 — PDF-native visual markup workspace
-let phase9PdfDocument=null, phase9PdfBytes=null, phase9Annotations=[], phase9PlacementActive=false, phase9Viewport=null;
+
+// Missing information / placeholders.
+function checkMissingInfo(pages){
+ const PH=/(^|[^A-Za-z0-9])(TBD|T\.B\.D\.?|TBC|TO\s+BE\s+DETERMINED|TO\s+BE\s+CONFIRMED|LOREM\s+IPSUM|X{2,}(?:\s?X{2,}){0,2}|\?{2,}|INSERT\s+[A-Z ]{2,20}\s+HERE)(?![A-Za-z0-9])/gi;
+ pages.forEach(p=>{
+  const T=p.text;if(!T)return;
+  const found=new Map();let m;PH.lastIndex=0;
+  while((m=PH.exec(T))){const k=m[2].toUpperCase().replace(/\s+/g,' ');const i=m.index+m[1].length;if(!found.has(k))found.set(k,{i,len:m[2].length,n:0});found.get(k).n++;}
+  found.forEach((f,k)=>addFinding(Object.assign(findAt(p,f.i,f.i+f.len),{cat:'MI',check:'Placeholder text',sev:'Major',conf:'High',issue:'Placeholder "'+k+'" appears '+(f.n>1?f.n+' times ':'')+'on this sheet.',detail:'Unresolved information on issued drawings causes RFIs and change orders. Resolve it, or list it as a deferred submittal.'})));
+ });
+}
+
+// Spelling and terminology.
+const TYPOS=[["teh","the"],["thier","their"],["recieve","receive"],["seperate","separate"],["occured","occurred"],["wich","which"],["adn","and"],["definately","definitely"],["accomodate","accommodate"],["maintenence","maintenance"],["refered","referred"],["lenght","length"],["widht","width"],["heigth","height"],["architechtural","architectural"],["concretee","concrete"],["insullation","insulation"],["insualtion","insulation"],["waterproofingg","waterproofing"],["flahsing","flashing"],["guage","gauge"],["alumunim","aluminum"],["aluminim","aluminum"],["galvanised","galvanized"],["gypsym","gypsum"],["plywod","plywood"],["sealent","sealant"],["membrain","membrane"],["existng","existing"],["exsiting","existing"],["continous","continuous"],["contiuous","continuous"],["perimiter","perimeter"],["pentration","penetration"],["accessable","accessible"],["handicaped","accessible"],["vestibual","vestibule"],["stainles","stainless"],["anchorage","anchorage"]].filter(t=>t[0]!==t[1]);
+const VARIANTS=[
+ {terms:["gypsum board","gyp board","gyp. bd.","gypsum bd"],label:"Gypsum board"},
+ {terms:["fire-rated","fire rated"],label:"Fire-rated"},
+ {terms:["stainless steel","stainless-steel"],label:"Stainless steel"},
+ {terms:["waterproofing","water proofing","water-proofing"],label:"Waterproofing"},
+ {terms:["vapor barrier","vapour barrier","vapor retarder"],label:"Vapor barrier / retarder"},
+ {terms:["air barrier","air/vapor barrier","air-barrier"],label:"Air barrier"},
+ {terms:["a.f.f.","aff"],label:"Above finished floor"},
+ {terms:["typ.","typical"],label:"Typical"},
+ {terms:["concrete masonry unit","cmu"],label:"CMU"}
+];
+function checkSpelling(pages){
+ pages.forEach(p=>{
+  const T=p.text;if(!T)return;
+  TYPOS.forEach(([wrong,right])=>{
+   const re=new RegExp('\\b'+wrong+'\\b','gi');const m=re.exec(T);
+   if(m)addFinding(Object.assign(findAt(p,m.index,m.index+m[0].length),{cat:'SP',check:'Spelling',sev:'Minor',conf:'High',issue:'Misspelling: "'+m[0]+'" → "'+right+'".',detail:'Correct the note text (check the keynote or text style source if it repeats).'}));
+  });
+  const rep=/\b([A-Za-z]{3,})\s+\1\b/gi;let m,c=0;
+  while((m=rep.exec(T))&&c<3){
+   if(/^(TYP|SIM|EQ|DN|UP)$/i.test(m[1]))continue;
+   c++;addFinding(Object.assign(findAt(p,m.index,m.index+m[0].length),{cat:'SP',check:'Repeated word',sev:'Info',conf:'Low',issue:'Repeated word: "'+m[0]+'".',detail:'Check whether the word is duplicated by mistake or is two separate labels next to each other.'}));
+  }
+ });
+ const lower=pages.map(p=>' '+p.text.toLowerCase()+' ');
+ VARIANTS.forEach(v=>{
+  const used=v.terms.filter(t=>lower.some(L=>new RegExp('(^|[^a-z])'+t.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'(?![a-z])').test(L)));
+  if(used.length>1){
+   const pi=lower.findIndex(L=>L.includes(used[1]));const p=pages[pi];
+   const i=p?p.text.toLowerCase().indexOf(used[1]):-1;
+   addFinding(Object.assign(p&&i>=0?findAt(p,i,i+used[1].length):{page:pages[0].page,sheet:sheetLabel(pages[0])},{cat:'SP',check:'Inconsistent terminology',sev:'Info',conf:'Medium',issue:v.label+' is written different ways in the set: '+used.map(u=>'"'+u+'"').join(' / ')+'.',detail:'Pick the office-standard term and abbreviation, and use it everywhere.'}));
+  }
+ });
+}
+
+// Firm standards (user-defined rules).
+function checkStandards(pages){
+ const drawings=pages.filter(p=>p.drawing&&p.sheet);
+ standardRules.forEach(r=>{
+  const re=()=>termRegex(r.text);
+  if(r.type==='prohibited'){
+   pages.forEach(p=>{const rx=re();const m=rx.exec(p.text);if(!m)return;let n=1;while(rx.exec(p.text))n++;const i=m.index+m[1].length;
+    addFinding(Object.assign(findAt(p,i,i+m[2].length),{cat:'FS',check:'Prohibited term',sev:'Minor',conf:'High',issue:'"'+m[2]+'" used'+(n>1?' '+n+' times':'')+' (firm standard: prohibited).',detail:r.note||'Revise the wording to the office standard.'}));});
+  }else if(r.type==='required-sheet'){
+   const miss=drawings.filter(p=>!re().test(p.text));
+   if(miss.length)addFinding({cat:'FS',check:'Required on every sheet',sev:'Minor',conf:'Medium',page:miss[0].page,sheet:sheetLabel(miss[0]),box:miss[0].sheetBox,issue:'"'+r.text+'" is missing from '+miss.length+' drawing sheet(s): '+listPages(miss)+'.',detail:r.note||'Firm standard requires this on every drawing sheet.'});
+  }else if(r.type==='required-set'){
+   if(!pages.some(p=>re().test(p.text)))addFinding({cat:'FS',check:'Required in set',sev:'Major',conf:'Medium',page:pages[0].page,sheet:sheetLabel(pages[0]),issue:'"'+r.text+'" isn\'t anywhere in the set.',detail:r.note||'Firm standard requires this in every issued set.'});
+  }
+ });
+}
+
+function enabledCats(){
+ const on={};document.querySelectorAll('#checkToggles input').forEach(i=>on[i.dataset.cat]=i.checked);
+ return k=>on[k]!==false;
+}
+function prepPages(pages){
+ pages.forEach(p=>{
+  const s=p.text.trim()?detectSheet(p):null;
+  p.sheet=s?s.norm:'';p.sheetIndex=s?s.index:-1;p.sheetBox=s?s.box:null;
+  p.title=p.text.trim()?detectTitle(p):'';
+  p.cls=classifyPage(p.text);
+  p.isDoc=(p.vw<700&&p.vh<1000)||p.cls==='Specifications / notes';
+  p.drawing=!p.isDoc&&!!p.text.trim();
+ });
+}
+function runReview(){
+ const pages=REVIEW.pages;
+ if(!pages.length){$('reviewSummary').textContent='Upload a PDF drawing set first.';show('review');return;}
+ const t0=performance.now();
+ REVIEW.findings=[];
+ const index=parseIndex(pages);REVIEW.index=index.map;REVIEW.indexPages=index.idxPages;
+ const on=enabledCats();
+ const run=(k,fn)=>{if(!on(k))return;try{fn();}catch(e){console.error('Check failed: '+k,e);}};
+ run('TB',()=>checkTitleBlocks(pages,index));
+ run('XR',()=>checkReferences(pages,index));
+ run('KN',()=>checkKeynotes(pages));
+ run('SC',()=>checkSchedules(pages));
+ if(on('EG')||on('AC')){try{checkDimensions(pages,on);}catch(e){console.error(e);}}
+ run('EG',()=>checkEgressStatements(pages));
+ run('PL',()=>checkPlumbing(pages));
+ run('MI',()=>checkMissingInfo(pages));
+ run('SP',()=>checkSpelling(pages));
+ run('FS',()=>checkStandards(pages));
+ REVIEW.findings.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]||(+a.page||0)-(+b.page||0));
+ REVIEW.findings.forEach((f,i)=>f.id=i+1);
+ REVIEW.ran=true;REVIEW.ms=Math.round(performance.now()-t0);
+ renderReview();
+ if(phase9PdfDocument)phase9DrawOverlay(currentPage());
+}
+
+
+// ───────────────────────── REVIEW UI
+function initReviewUi(){
+ $('checkToggles').innerHTML=Object.entries(CATS).map(([k,v])=>'<label><input type="checkbox" data-cat="'+k+'" checked>'+escapeHTML(v)+'</label>').join('');
+ $('fCat').innerHTML='<option value="">All categories</option>'+Object.entries(CATS).map(([k,v])=>'<option value="'+k+'">'+escapeHTML(v)+'</option>').join('');
+ const dz=$('dropzone');
+ ['dragenter','dragover'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('drag');}));
+ ['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('drag');}));
+ dz.addEventListener('drop',ev=>{
+  const file=ev.dataTransfer.files&&ev.dataTransfer.files[0];if(!file)return;
+  try{const dt=new DataTransfer();dt.items.add(file);$('drawingPdf').files=dt.files;}catch(e){}
+  handleDrawingUpload({target:{files:[file]}});
+ });
+}
+function openFindings(){return REVIEW.findings.filter(f=>f.status!=='dismissed');}
+function renderReview(){
+ const pages=REVIEW.pages,open=openFindings();
+ const sheets=pages.filter(p=>p.sheet).length;
+ $('reviewSummary').innerHTML='<strong>'+escapeHTML(uploadedPdfName)+'</strong> · '+pages.length+' pages · '+sheets+' sheet numbers detected · '+(REVIEW.index.size?REVIEW.index.size+' sheets in drawing index':'no drawing index found')+' · '+open.length+' open findings · reviewed in '+(REVIEW.ms/1000).toFixed(1)+' s';
+ const by=s=>open.filter(f=>f.sev===s).length;
+ const withLoc=open.filter(f=>f.box).length;
+ $('reviewStats').innerHTML=['Critical','Major','Minor','Info'].map(s=>'<div class="stat '+s+'" onclick="filterBy(\''+s+'\',\'\')"><b>'+by(s)+'</b><span>'+s+'</span></div>').join('')+
+  '<div class="stat" onclick="filterBy(\'\',\'\')"><b>'+sheets+'</b><span>Sheets</span></div><div class="stat"><b>'+withLoc+'</b><span>Pinned to sheet</span></div>';
+ const max=Math.max(1,...Object.keys(CATS).map(k=>open.filter(f=>f.cat===k).length));
+ $('reviewCats').innerHTML=Object.entries(CATS).map(([k,v])=>{const n=open.filter(f=>f.cat===k).length;return '<div class="catbar" onclick="filterBy(\'\',\''+k+'\')"><span>'+escapeHTML(v)+'</span><div class="bar"><div style="width:'+(n/max*100)+'%"></div></div><em>'+n+'</em></div>';}).join('');
+ renderFindings();renderSheetIndex();
+}
+function filterBy(sev,cat){$('fSev').value=sev;$('fCat').value=cat;renderFindings();$('findingsList').scrollIntoView({behavior:'smooth',block:'start'});}
+function renderFindings(){
+ const holder=$('findingsList');
+ if(!REVIEW.ran){holder.innerHTML='<div class="empty">No findings yet. Upload a drawing set to start the review.</div>';return;}
+ const sev=$('fSev').value,cat=$('fCat').value,q=$('fSearch').value.trim().toLowerCase(),showDis=$('fDismissed').checked;
+ const list=REVIEW.findings.filter(f=>(showDis||f.status!=='dismissed')&&(!sev||f.sev===sev)&&(!cat||f.cat===cat)&&(!q||[f.issue,f.detail,f.sheet,f.cite,f.excerpt,f.check,CATS[f.cat]].join(' ').toLowerCase().includes(q)));
+ if(!list.length){holder.innerHTML='<div class="empty">'+(REVIEW.findings.length?'No findings match these filters.':'No findings. These checks found nothing, but that doesn\'t mean the set is error-free.')+'</div>';return;}
+ const LIMIT=300;
+ holder.innerHTML=list.slice(0,LIMIT).map(f=>
+  '<div class="finding sevb-'+f.sev+(f.status==='dismissed'?' dismissed':'')+'" id="finding-'+f.id+'">'+
+  '<div class="finding-top"><span class="sev sev-'+f.sev+'">'+f.sev+'</span><span class="tag">'+escapeHTML(CATS[f.cat])+'</span><span>· '+escapeHTML(f.check)+'</span><span class="conf">· '+f.conf+' confidence</span><span class="loc">'+escapeHTML(f.sheet)+' · p.'+escapeHTML(f.page)+'</span></div>'+
+  '<div class="finding-issue">#'+f.id+' '+escapeHTML(f.issue)+'</div>'+
+  (f.detail?'<div class="finding-detail">'+escapeHTML(f.detail)+'</div>':'')+
+  (f.cite?'<span class="cite">'+escapeHTML(f.cite)+'</span>':'')+
+  (f.excerpt?'<div class="excerpt">'+escapeHTML(f.excerpt)+'</div>':'')+
+  '<div class="finding-actions"><button class="small" onclick="showFinding('+f.id+')">Show on sheet</button><button class="secondary small" onclick="findingToMarkup('+f.id+')">'+(f.markup?'Markup added ✓':'Add markup')+'</button><button class="ghost small" onclick="toggleDismiss('+f.id+')">'+(f.status==='dismissed'?'Restore':'Dismiss')+'</button></div></div>'
+ ).join('')+(list.length>LIMIT?'<div class="empty">Showing the first '+LIMIT+' of '+list.length+'. Filter to narrow the list, or download the CSV for the full log.</div>':'');
+}
+function renderSheetIndex(){
+ const pages=REVIEW.pages;
+ $('sheetIndexCount').textContent=pages.length?pages.length+' pages · '+pages.filter(p=>p.sheet).length+' sheets':'No set loaded';
+ if(!pages.length){$('sheetIndexBody').innerHTML='<tr><td colspan="6">No set loaded.</td></tr>';return;}
+ const open=openFindings();
+ $('sheetIndexBody').innerHTML=pages.map(p=>{
+  const n=open.filter(f=>+f.page===p.page).length;
+  const inIdx=!REVIEW.index.size?'<span class="muted">—</span>':p.sheet&&REVIEW.index.has(p.sheet)?'<span class="status-good">Yes</span>':REVIEW.indexPages.includes(p.page)?'<span class="muted">Index sheet</span>':'<span class="status-warn">No</span>';
+  return '<tr onclick="viewerGo('+p.page+',true)"><td>'+p.page+'</td><td>'+escapeHTML(p.sheet||'—')+'</td><td>'+escapeHTML(p.title||(p.text.trim()?'—':'No searchable text'))+'</td><td>'+escapeHTML(p.cls)+'</td><td>'+inIdx+'</td><td>'+(n?'<strong>'+n+'</strong>':'0')+'</td></tr>';
+ }).join('');
+ $('viewerSheet').innerHTML=pages.map(p=>'<option value="'+p.page+'">'+escapeHTML((p.sheet?p.sheet+' — ':'')+(p.title||'Page '+p.page).slice(0,60))+' (p.'+p.page+')</option>').join('');
+ $('viewerSheet').value=String(currentPage());
+}
+function findingById(id){return REVIEW.findings.find(f=>f.id===id);}
+let viewerFocus=null;
+function showFinding(id){
+ const f=findingById(id);if(!f)return;
+ viewerFocus=f;
+ document.querySelectorAll('.finding.focus').forEach(e=>e.classList.remove('focus'));
+ const el=$('finding-'+id);if(el)el.classList.add('focus');
+ viewerGo(Number(f.page)||1,true);
+ $('phase9PlacementStatus').innerHTML='<strong>#'+f.id+' · '+escapeHTML(f.sheet)+'</strong>: '+escapeHTML(f.issue)+(f.box?'':' <span class="muted">(No exact location for this finding. Review the whole sheet.)</span>');
+}
+function findingNote(f){return '#'+f.id+' '+f.issue+(f.cite?' ['+f.cite+']':'');}
+function findingToMarkup(id,silent){
+ const f=findingById(id);if(!f||f.markup)return false;
+ const page=Number(f.page);if(!page)return false;
+ const b=f.box||{x:.5,y:.5,w:0,h:0};
+ phase9Annotations.push({page,x:Math.min(.97,b.x+b.w+.012),y:Math.max(.03,b.y),category:CATS[f.cat],severity:f.sev,note:findingNote(f),findingId:f.id});
+ f.markup=true;
+ if(!silent){phase9RenderList();phase9DrawOverlay(currentPage());renderFindings();toast('Markup added on '+f.sheet+'.');}
+ return true;
+}
+function addAllFindingsToMarkups(){
+ if(!REVIEW.ran){toast('Run a review first.');return;}
+ let n=0;openFindings().forEach(f=>{if(findingToMarkup(f.id,true))n++;});
+ phase9RenderList();phase9DrawOverlay(currentPage());renderFindings();
+ toast(n?n+' findings added as markups. Export the marked-up PDF from the sheet viewer.':'All open findings already have markups.');
+}
+function toggleDismiss(id){const f=findingById(id);if(!f)return;f.status=f.status==='dismissed'?'open':'dismissed';renderReview();phase9DrawOverlay(currentPage());}
+function reportText(){
+ const proj=$('project').value.trim()||'Not entered';
+ const open=openFindings();
+ return ['ARCH CODE ANALYZER — FULL-SET REVIEW REPORT','Project: '+proj,'Code basis: '+$('edition').value+' (citations reference IBC 2021 / 2010 ADA / IPC model codes)','File: '+uploadedPdfName,'Pages: '+REVIEW.pages.length+' · Open findings: '+open.length+' ('+['Critical','Major','Minor','Info'].map(s=>open.filter(f=>f.sev===s).length+' '+s).join(', ')+')','',
+  ...open.map(f=>'#'+f.id+' ['+f.sev+'] '+CATS[f.cat]+' — '+f.check+'\nSheet '+f.sheet+' · page '+f.page+'\n'+f.issue+(f.detail?'\n'+f.detail:'')+(f.cite?'\nReference: '+f.cite:'')+(f.excerpt?'\nText: '+f.excerpt:'')),'',
+  'Screening is based on PDF text and may include false positives or miss issues. Verify every finding against the drawings and the adopted code.'].join('\n\n');
+}
+function copyReviewReport(){if(!REVIEW.ran){toast('Run a review first.');return;}copyText(reportText(),'Review report copied.');}
+function downloadFindingsCsv(){
+ if(!REVIEW.ran){toast('Run a review first.');return;}
+ const cols=['ID','Status','Severity','Category','Check','Sheet','Page','Issue','Detail','Code reference','Confidence','Text excerpt'];
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=REVIEW.findings.map(f=>[f.id,f.status,f.sev,CATS[f.cat],f.check,f.sheet,f.page,f.issue,f.detail,f.cite,f.conf,f.excerpt].map(q).join(','));
+ downloadBlob(new Blob(['﻿'+cols.join(',')+'\n'+rows.join('\n')],{type:'text/csv'}),(uploadedPdfName||'drawing-set').replace(/\.pdf$/i,'')+'_ISSUE_LOG.csv');
+}
+
+// ───────────────────────── SHEET VIEWER + MARKUPS
+let phase9PdfDocument=null,phase9PdfBytes=null,phase9Annotations=[],phase9PlacementActive=false,phase9Viewport=null,phase9RenderTask=null,phase9RenderSeq=0;
+function currentPage(){return Math.max(1,Number($('phase9PageNumber').value)||1);}
+function viewerGo(n,scroll){
+ if(!phase9PdfDocument)return;
+ $('phase9PageNumber').value=Math.max(1,Math.min(phase9PdfDocument.numPages,n));
+ phase9RenderPage().then(()=>{if(scroll)$('phase9CanvasStage').scrollIntoView({behavior:'smooth',block:'center'});});
+}
+function viewerStep(d){viewerFocus=null;viewerGo(currentPage()+d);}
 function phase9StartPlacement(){
- if(!phase9PdfDocument){document.getElementById("phase9PlacementStatus").textContent="Upload a PDF first.";return;}
- if(!document.getElementById("phase9Note").value.trim()){document.getElementById("phase9PlacementStatus").textContent="Enter the issue or correction note first.";return;}
- phase9PlacementActive=true;document.getElementById("phase9PlacementStatus").textContent="Markup placement is active. Click the exact location on the drawing page.";
+ if(!phase9PdfDocument){$('phase9PlacementStatus').textContent="Upload a PDF first.";return;}
+ if(!$('phase9Note').value.trim()){$('phase9PlacementStatus').textContent="Enter the issue or correction note first.";return;}
+ phase9PlacementActive=true;$('phase9OverlayCanvas').style.cursor='crosshair';
+ $('phase9PlacementStatus').textContent="Placing a markup: click the exact location on the drawing.";
 }
 async function phase9RenderPage(){
  if(!phase9PdfDocument)return;
- const pageNum=Math.max(1,Math.min(phase9PdfDocument.numPages,Number(document.getElementById("phase9PageNumber").value)||1));
- document.getElementById("phase9PageNumber").value=pageNum;
- const page=await phase9PdfDocument.getPage(pageNum),base=page.getViewport({scale:1}),panelWidth=document.getElementById("phase9MarkupPanel").clientWidth||900,maxWidth=Math.max(320,Math.min(1100,panelWidth-48)),scale=maxWidth/base.width;
- const viewport=page.getViewport({scale:Math.max(.35,scale)}),canvas=document.getElementById("phase9PdfCanvas"),overlay=document.getElementById("phase9OverlayCanvas"),ctx=canvas.getContext("2d");
+ const seq=++phase9RenderSeq;
+ const pageNum=Math.max(1,Math.min(phase9PdfDocument.numPages,Number($('phase9PageNumber').value)||1));
+ $('phase9PageNumber').value=pageNum;
+ if(String($('viewerSheet').value)!==String(pageNum))$('viewerSheet').value=String(pageNum);
+ const page=await phase9PdfDocument.getPage(pageNum);
+ if(seq!==phase9RenderSeq)return;
+ const base=page.getViewport({scale:1}),panelWidth=$('phase9MarkupPanel').clientWidth||900,maxWidth=Math.max(320,Math.min(1400,panelWidth-56));
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ const cssScale=Math.max(.35,maxWidth/base.width);
+ const viewport=page.getViewport({scale:cssScale*dpr});
+ const canvas=$('phase9PdfCanvas'),overlay=$('phase9OverlayCanvas'),ctx=canvas.getContext("2d");
+ if(phase9RenderTask){try{phase9RenderTask.cancel();}catch(e){}}
  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);overlay.width=canvas.width;overlay.height=canvas.height;
- // Keep the selection layer locked to the PDF canvas's ACTUAL displayed size.
- // Responsive max-width can shrink the visible PDF canvas; using the original
- // viewport dimensions for the overlay makes drag coordinates cover the wrong area.
- canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";
- canvas.style.maxWidth="100%";canvas.style.display="block";
- const stage=document.getElementById("phase9CanvasStage");
- stage.style.display="block";
- const displayRect=canvas.getBoundingClientRect();
- overlay.style.width=displayRect.width+"px";
- overlay.style.height=displayRect.height+"px";
- overlay.style.maxWidth="none";
- overlay.style.left="0px";overlay.style.top="0px";
+ // Keep the overlay locked to the PDF canvas's displayed size so clicks and drags map to the right spot.
+ canvas.style.width=(viewport.width/dpr)+"px";canvas.style.height="auto";canvas.style.maxWidth="100%";
+ const stage=$('phase9CanvasStage');stage.style.display="block";
  phase9Viewport=viewport;
- await page.render({canvasContext:ctx,viewport}).promise;
- const finalRect=canvas.getBoundingClientRect();
- overlay.style.width=finalRect.width+"px";overlay.style.height=finalRect.height+"px";
+ phase9RenderTask=page.render({canvasContext:ctx,viewport});
+ try{await phase9RenderTask.promise;}catch(e){if(e&&e.name==='RenderingCancelledException')return;throw e;}
+ if(seq!==phase9RenderSeq)return;
+ const r=canvas.getBoundingClientRect();
+ overlay.style.width=r.width+"px";overlay.style.height=r.height+"px";overlay.style.maxWidth="none";overlay.style.left="0px";overlay.style.top="0px";
  phase9DrawOverlay(pageNum);
 
  overlay.onclick=function(ev){
-  if(phase11RedactionMode || !phase9PlacementActive)return;
+  if(phase11RedactionMode||!phase9PlacementActive)return;
   const r=overlay.getBoundingClientRect();
   const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
-  const note=document.getElementById("phase9Note").value.trim();
-  phase9Annotations.push({page:pageNum,x,y,category:document.getElementById("phase9Category").value,severity:document.getElementById("phase9Severity").value,note});
-  phase9PlacementActive=false;phase9RenderList();phase9DrawOverlay(pageNum);
-  document.getElementById("phase9PlacementStatus").textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another note or export the annotated PDF.";
+  phase9Annotations.push({page:pageNum,x,y,category:$('phase9Category').value,severity:$('phase9Severity').value,note:$('phase9Note').value.trim()});
+  phase9PlacementActive=false;overlay.style.cursor='default';phase9RenderList();phase9DrawOverlay(pageNum);
+  $('phase9PlacementStatus').textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another, or export the marked-up PDF.";
  };
-
- // Use mouse events for desktop reliability and pointer events for touch/stylus.
- overlay.style.pointerEvents="auto";
- overlay.style.touchAction="none";
- overlay.style.cursor=phase11RedactionMode?"crosshair":"default";
+ overlay.style.pointerEvents="auto";overlay.style.touchAction=phase11RedactionMode?"none":"auto";
+ overlay.style.cursor=phase11RedactionMode||phase9PlacementActive?"crosshair":"default";
  overlay.onpointerdown=function(ev){
   if(!phase11RedactionMode)return;
   ev.preventDefault();
-  const r=overlay.getBoundingClientRect();
-  if(!r.width||!r.height)return;
+  const r=overlay.getBoundingClientRect();if(!r.width||!r.height)return;
   phase11DragStart={x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)),pointerId:ev.pointerId};
   try{overlay.setPointerCapture(ev.pointerId);}catch(e){}
-  document.getElementById("phase11Status").textContent="Dragging… keep holding and move to the opposite corner of the title block.";
+  $('phase11Status').textContent="Dragging… keep holding and move to the opposite corner of the title block.";
  };
  overlay.onpointermove=function(ev){
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
@@ -1539,45 +2044,159 @@ async function phase9RenderPage(){
   const ex=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),ey=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
   const sx=phase11DragStart.x,sy=phase11DragStart.y;phase11DragStart=null;
   const x=Math.min(sx,ex),y=Math.min(sy,ey),w=Math.abs(ex-sx),h=Math.abs(ey-sy);
-  if(w*r.width<12||h*r.height<12){
-   phase9DrawOverlay(pageNum);
-   document.getElementById("phase11Status").textContent="Selection too small. Try again, dragging across the full title block.";
-   return;
-  }
+  if(w*r.width<12||h*r.height<12){phase9DrawOverlay(pageNum);$('phase11Status').textContent="Selection too small. Try again, dragging across the full title block.";return;}
   phase11Redactions[pageNum]=[{x,y,w,h}];phase11RedactionMode=false;
-  overlay.style.cursor="default";phase9DrawOverlay(pageNum);phase11UpdateStatus();
-  document.getElementById("phase11Status").textContent="Selection saved on page "+pageNum+". Check that ONLY the title block is black and the drawing area remains visible. If the selection is wrong, clear it and try again.";
+  overlay.style.cursor="default";overlay.style.touchAction="auto";phase9DrawOverlay(pageNum);phase11UpdateStatus();
+  $('phase11Status').textContent="Selection saved on page "+pageNum+". Check that only the title block is black and the drawing area is still visible. If the selection is wrong, clear it and try again.";
   try{overlay.releasePointerCapture(ev.pointerId);}catch(e){}
  };
- overlay.onpointercancel=function(){
-  phase11DragStart=null;phase9DrawOverlay(pageNum);
-  document.getElementById("phase11Status").textContent="Selection cancelled. Click Select title block and try again.";
- };
-
+ overlay.onpointercancel=function(){phase11DragStart=null;phase9DrawOverlay(pageNum);$('phase11Status').textContent="Selection cancelled. Select the title block again.";};
 }
+const SEV_COLOR={Critical:'#dc2626',Major:'#ea580c',Minor:'#ca8a04',Info:'#2563eb'};
 function phase9DrawOverlay(pageNum){
- const c=document.getElementById("phase9OverlayCanvas");if(!c)return;const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);
- phase9Annotations.filter(a=>a.page===pageNum).forEach((a)=>{const x=a.x*c.width,y=a.y*c.height;ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fillStyle="#e53935";ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold 15px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(phase9Annotations.indexOf(a)+1),x,y);});
+ const c=$('phase9OverlayCanvas');if(!c||!c.width)return;const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);
+ const lw=Math.max(2,c.width/700);
+ // Outline every open finding located on this page; emphasise the focused one.
+ openFindings().filter(f=>+f.page===pageNum&&f.box).forEach(f=>{
+  const b=f.box,focus=viewerFocus&&viewerFocus.id===f.id;
+  ctx.save();
+  ctx.strokeStyle=SEV_COLOR[f.sev];ctx.lineWidth=focus?lw*2.2:lw;
+  if(focus){ctx.fillStyle='rgba(250,204,21,.28)';ctx.fillRect(b.x*c.width,b.y*c.height,b.w*c.width,b.h*c.height);}
+  ctx.strokeRect(b.x*c.width,b.y*c.height,b.w*c.width,b.h*c.height);
+  ctx.font='bold '+Math.round(lw*5.5)+'px system-ui,Arial';ctx.fillStyle=SEV_COLOR[f.sev];ctx.textBaseline='middle';
+  ctx.fillText('#'+f.id,(b.x+b.w)*c.width+lw*2,(b.y+b.h/2)*c.height);
+  if(focus){ctx.beginPath();ctx.arc((b.x+b.w/2)*c.width,(b.y+b.h/2)*c.height,Math.max(b.w*c.width,b.h*c.height)/2+lw*10,0,Math.PI*2);ctx.lineWidth=lw*1.5;ctx.stroke();}
+  ctx.restore();
+ });
+ const R=Math.max(12,c.width/90);
+ phase9Annotations.forEach((a,i)=>{if(a.page!==pageNum)return;const x=a.x*c.width,y=a.y*c.height;ctx.beginPath();ctx.arc(x,y,R,0,Math.PI*2);ctx.fillStyle="#e53935";ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.round(R)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(i+1),x,y);ctx.textAlign="start";});
  (phase11Redactions[pageNum]||[]).forEach(r=>{ctx.fillStyle="#000";ctx.fillRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);ctx.strokeStyle="#ffcc00";ctx.lineWidth=3;ctx.strokeRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);});
 }
 function phase9RenderList(){
- const el=document.getElementById("phase9MarkupList");if(!phase9Annotations.length){el.textContent="No PDF markups placed yet.";return;}
- el.innerHTML=phase9Annotations.map((a,i)=>'<div style="padding:8px 0;border-bottom:1px solid #52647d"><strong>'+ (i+1)+'. Page '+a.page+' — '+escapeHTML(a.category)+'</strong> ('+escapeHTML(a.severity)+')<br>'+escapeHTML(a.note)+'<br><button class="secondary" onclick="phase9GoToMarkup('+i+')">View on PDF</button> <button class="secondary" onclick="phase9DeleteMarkup('+i+')">Remove</button></div>').join("");
+ const el=$('phase9MarkupList');if(!phase9Annotations.length){el.textContent="No PDF markups placed yet.";return;}
+ el.innerHTML=phase9Annotations.map((a,i)=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="sev sev-'+(SEV_ORDER[a.severity]!==undefined?a.severity:'Info')+'">'+escapeHTML(a.severity)+'</span> <strong>'+(i+1)+'. Page '+a.page+' · '+escapeHTML(a.category)+'</strong><br>'+escapeHTML(a.note)+'<div class="finding-actions"><button class="secondary small" onclick="phase9GoToMarkup('+i+')">View on PDF</button><button class="ghost small" onclick="phase9DeleteMarkup('+i+')">Remove</button></div></div>').join("");
 }
-function phase9GoToMarkup(i){document.getElementById("phase9PageNumber").value=phase9Annotations[i].page;phase9RenderPage();}
-function phase9DeleteMarkup(i){phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();}
+function phase9GoToMarkup(i){viewerFocus=null;viewerGo(phase9Annotations[i].page,true);}
+function phase9DeleteMarkup(i){const a=phase9Annotations[i];if(a&&a.findingId){const f=findingById(a.findingId);if(f)f.markup=false;}phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();renderFindings();}
 async function phase9ExportAnnotatedPdf(){
- if(!phase9PdfBytes||!phase9Annotations.length){document.getElementById("phase9PlacementStatus").textContent="Upload a PDF and place at least one markup before exporting.";return;}
- if(!window.PDFLib){document.getElementById("phase9PlacementStatus").textContent="PDF export library did not load. Check your internet connection and refresh.";return;}
- try{const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes),font=await pdfDoc.embedFont(StandardFonts.Helvetica),pages=pdfDoc.getPages();
- phase9Annotations.forEach((a,i)=>{const page=pages[a.page-1],size=page.getSize(),x=a.x*size.width,y=(1-a.y)*size.height;page.drawCircle({x,y,size:11,color:rgb(0.88,0.12,0.12),borderColor:rgb(1,1,1),borderWidth:1});page.drawText(String(i+1),{x:x-3.2,y:y-3.5,size:9,font,color:rgb(1,1,1)});const label=(i+1)+". "+a.category+" / "+a.severity+": "+a.note;const max=Math.max(180,Math.min(360,size.width*.48));const words=label.split(/\s+/);let lines=[],line="";words.forEach(w=>{const test=line?line+" "+w:w;if(font.widthOfTextAtSize(test,8)>max&&line){lines.push(line);line=w;}else line=test;});if(line)lines.push(line);let yy=Math.max(18,y-25);lines.forEach(t=>{page.drawText(t,{x:Math.min(x+14,size.width-max-8),y:yy,size:8,font,color:rgb(.65,.04,.04)});yy-=10;});});
- const bytes=await pdfDoc.save(),blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_MARKED_UP.pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);document.getElementById("phase9PlacementStatus").textContent="Annotated PDF exported with "+phase9Annotations.length+" markup(s).";
- }catch(e){document.getElementById("phase9PlacementStatus").textContent="Could not export annotated PDF: "+e.message;}
+ if(!phase9PdfBytes||!phase9Annotations.length){$('phase9PlacementStatus').textContent="Upload a PDF and add at least one markup before exporting.";return;}
+ if(!window.PDFLib){$('phase9PlacementStatus').textContent="The PDF export library didn't load. Check your internet connection and refresh.";return;}
+ try{
+  const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes),font=await pdfDoc.embedFont(StandardFonts.Helvetica),pages=pdfDoc.getPages();
+  const col={Critical:rgb(.86,.15,.15),Major:rgb(.92,.35,.05),Minor:rgb(.75,.52,.02),Info:rgb(.15,.39,.92)};
+  const safe=s=>String(s).replace(/[^\x20-\x7E]/g,ch=>({'–':'-','—':'-','‘':"'",'’':"'",'“':'"','”':'"','≥':'>=','≤':'<=','×':'x','§':'Sec.','½':'1/2','¼':'1/4','¾':'3/4','…':'...','·':'-','→':'->'}[ch]||' '));
+  phase9Annotations.forEach((a,i)=>{
+   const page=pages[a.page-1];if(!page)return;
+   const size=page.getSize(),x=a.x*size.width,y=(1-a.y)*size.height,c=col[a.severity]||rgb(.88,.12,.12);
+   const fs=Math.max(7,Math.min(11,size.width/180));
+   page.drawCircle({x,y,size:fs*1.3,color:c,borderColor:rgb(1,1,1),borderWidth:1});
+   page.drawText(String(i+1),{x:x-fs*.3*String(i+1).length,y:y-fs*.35,size:fs,font,color:rgb(1,1,1)});
+   const label=safe((i+1)+". "+a.category+" / "+a.severity+": "+a.note);
+   const max=Math.max(180,Math.min(380,size.width*.3));const words=label.split(/\s+/);let lines=[],line="";
+   words.forEach(w=>{const test=line?line+" "+w:w;if(font.widthOfTextAtSize(test,fs*.8)>max&&line){lines.push(line);line=w;}else line=test;});if(line)lines.push(line);
+   const lx=Math.min(x+fs*1.8,size.width-max-8);let yy=Math.max(lines.length*fs+6,y-fs*2.2);
+   page.drawRectangle({x:lx-3,y:yy-(lines.length-1)*fs-3,width:max+6,height:lines.length*fs+4,color:rgb(1,1,1),opacity:.85,borderColor:c,borderWidth:.6});
+   lines.forEach(t=>{page.drawText(t,{x:lx,y:yy,size:fs*.8,font,color:c});yy-=fs;});
+  });
+  const bytes=await pdfDoc.save();
+  downloadBlob(new Blob([bytes],{type:"application/pdf"}),(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_MARKED_UP.pdf");
+  $('phase9PlacementStatus').textContent="Marked-up PDF exported with "+phase9Annotations.length+" markup(s).";
+ }catch(e){$('phase9PlacementStatus').textContent="Couldn't export the marked-up PDF: "+e.message;}
+}
+
+// ───────────────────────── UPLOAD + TEXT EXTRACTION
+function withTimeout(promise,ms,label){
+ let timer;
+ return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds.")),ms);})]).finally(()=>clearTimeout(timer));
+}
+async function extractPage(pdf,pageNo){
+ const page=await withTimeout(pdf.getPage(pageNo),30000,"Loading page "+pageNo);
+ const vp=page.getViewport({scale:1});
+ const content=await withTimeout(page.getTextContent(),20000,"Extracting text from page "+pageNo);
+ let text="";const items=[];
+ for(const it of content.items){
+  if(!it.str){if(it.hasEOL)text+="\n";continue;}
+  const t=pdfjsLib.Util.transform(vp.transform,it.transform);
+  const h=Math.max(Math.hypot(t[2],t[3]),1),w=Math.abs(it.width)||h*it.str.length*.5;
+  const start=text.length;text+=it.str;
+  const b=clampBox({x:t[4]/vp.width,y:(t[5]-h)/vp.height,w:w/vp.width,h:h/vp.height});
+  items.push({s:it.str,start,end:text.length,x:b.x,y:b.y,w:b.w,h:b.h});
+  text+=it.hasEOL?"\n":" ";
+ }
+ page.cleanup();
+ return {page:pageNo,text,items,vw:vp.width,vh:vp.height};
+}
+function setProgress(f){const p=$('pdfProgress');p.style.display=f===null?'none':'block';p.firstElementChild.style.width=Math.round((f||0)*100)+'%';}
+async function handleDrawingUpload(event){
+ const file=event.target.files&&event.target.files[0];
+ if(!file)return;
+ const status=$('pdfStatus'),phase11Status=$('phase11Status');
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){status.textContent="Choose a PDF file.";return;}
+ uploadedPdfName=file.name;REVIEW.pages=[];REVIEW.findings=[];REVIEW.ran=false;REVIEW.index=new Map();REVIEW.indexPages=[];viewerFocus=null;
+ phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
+ phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11PdfLoadPromise=null;
+ phase9Annotations=[];phase9RenderList();renderFindings();
+ phase11Status.textContent="Preparing PDF workspace…";status.textContent="Opening PDF…";setProgress(0);
+ try{
+  if(!window.pdfjsLib)throw new Error("The PDF reader library didn't load. Check your internet connection, then refresh.");
+  const bytes=await withTimeout(file.arrayBuffer(),30000,"Reading the selected file");
+  const pdf=await withTimeout(pdfjsLib.getDocument({data:bytes.slice(0)}).promise,60000,"Opening the PDF");
+  phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;phase11LoadedFileKey=phase11FileKey(file);
+  $('phase9PageNumber').value=1;
+  $('viewerSheet').innerHTML=Array.from({length:pdf.numPages},(_,i)=>'<option value="'+(i+1)+'">Page '+(i+1)+'</option>').join('');
+  try{await phase9RenderPage();}catch(e){console.warn("Initial render issue",e);}
+  phase11Status.textContent="PDF workspace ready. You can select title blocks while the pages are being read.";
+  for(let n=1;n<=pdf.numPages;n++){
+   status.textContent="Reading sheet "+n+" of "+pdf.numPages+"…";setProgress(n/pdf.numPages);
+   let rec;
+   try{rec=await extractPage(pdf,n);}catch(e){console.warn("ARCH CODE ANALYZER: text extraction skipped on page "+n,e);rec={page:n,text:"",items:[],vw:1224,vh:792};}
+   REVIEW.pages.push(rec);
+  }
+  status.textContent="Running full-set review…";
+  prepPages(REVIEW.pages);
+  runReview();
+  setProgress(null);
+  const empty=REVIEW.pages.filter(p=>!p.text.trim()).length;
+  status.innerHTML='<strong>'+escapeHTML(file.name)+'</strong> · '+pdf.numPages+' page(s) read · '+REVIEW.findings.length+' findings'+(empty?' · <span class="status-warn">'+empty+' page(s) have no searchable text (OCR needed)</span>':'');
+  phase11UpdateStatus();
+  phase11Status.textContent=empty?"PDF ready. Text couldn't be read on "+empty+" page(s), which may be scanned. Preview and title-block selection still work.":"PDF ready. Select and check the title block on each page before creating an anonymized copy.";
+  $('phase9PlacementStatus').textContent="Select Show on sheet on any finding to see it on the drawing.";
+  $('summaryPanel').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(err){
+  console.error("ARCH CODE ANALYZER PDF upload error",err);setProgress(null);
+  if(!phase9PdfDocument){phase9PdfBytes=null;phase11LoadedFileKey="";}
+  phase11Status.textContent="The PDF workspace couldn't finish loading. Details: "+(err.message||String(err));
+  status.textContent="Processing stopped: "+(err.message||String(err))+". Refresh and upload again. If it happens again, re-save or optimize the PDF.";
+ }
+}
+
+// ───────────────────────── OPTIONAL AI BACKEND
+async function requestAiDrawingReview(){
+ const endpoint=$('aiEndpoint').value.trim(),result=$('aiReviewResult');
+ if(!endpoint){result.textContent="Enter the HTTPS URL of your secure AI backend first. Don't put an AI provider API key in this website.";return;}
+ if(!/^https:\/\//i.test(endpoint)){result.textContent="For security, the backend address must begin with https://.";return;}
+ if(!REVIEW.pages.length){result.textContent="Upload a PDF drawing set first.";return;}
+ const payload={
+  task:"architectural_full_set_code_and_qaqc_review",
+  project:$('project').value.trim(),jurisdiction:$('jurisdiction').value,codeEdition:$('edition').value,constructionType:$('construction').value,
+  uploadedFileName:uploadedPdfName,pageCount:REVIEW.pages.length,
+  pages:REVIEW.pages.map(p=>({page:p.page,sheet:p.sheet,title:p.title,type:p.cls,text:p.text})),
+  drawingIndex:[...REVIEW.index.entries()].map(([s,v])=>({sheet:s,title:v.title})),
+  localFindings:openFindings().map(f=>({id:f.id,severity:f.sev,category:CATS[f.cat],check:f.check,sheet:f.sheet,page:f.page,issue:f.issue,reference:f.cite,excerpt:f.excerpt})),
+  instructions:$('aiInstructions').value,
+  outputRequirements:{findings:["category","severity","sheet","page","location_or_text_excerpt","issue","why_it_matters","suggested_action","confidence","code_section"],distinguishObservedFactsFromInferences:true,doNotInventSheetNumbersOrCodeRequirements:true,citeTraceableOfficialCodeSources:true,requireArchitectConfirmation:true}
+ };
+ result.textContent="Sending the set to your secure backend…";
+ try{
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||"Backend returned HTTP "+response.status);
+  result.innerHTML="<strong>AI review response received.</strong><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"+escapeHTML(JSON.stringify(data,null,2))+"</pre>";
+ }catch(error){result.textContent="The AI review couldn't be completed: "+error.message+". Check that your backend is deployed, accepts this request, and allows this website in its CORS settings.";}
 }
 
 
-// PHASE 11 — user-confirmed, page-by-page title-block redaction.
-// Coordinates are normalized to each rendered page, so they remain valid at export resolution.
+// ───────────────────────── TITLE-BLOCK REDACTION (user-confirmed, page by page)
 let phase11Redactions = {};
 let phase11LoadedFileKey = "";
 let phase11PdfLoadPromise = null;
@@ -1706,260 +2325,13 @@ async function phase11ExportAnonymizedPdf(){
  }catch(err){status.textContent="Anonymized export failed: "+err.message+". Your original PDF has not been changed.";}
 }
 
-function phase11WithTimeout(promise, ms, label){
- let timer;
- return Promise.race([
-  promise,
-  new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds.")),ms);})
- ]).finally(()=>clearTimeout(timer));
-}
-
-async function handleDrawingUpload(event){
- const file=event.target.files&&event.target.files[0];
- if(!file)return;
- const status=document.getElementById("pdfStatus");
- const phase11Status=document.getElementById("phase11Status");
- if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){
-  status.textContent="Please choose a PDF file.";return;
- }
- uploadedPdfName=file.name;uploadedPdfText="";phase7PageRecords=[];phase7DocumentPageCount=0;
- phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
- phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11PdfLoadPromise=null;
- phase9Annotations=[];phase9RenderList();
- phase11Status.textContent="Preparing PDF workspace…";
- status.textContent="Opening PDF…";
- if(uploadedPdfUrl)URL.revokeObjectURL(uploadedPdfUrl);
- uploadedPdfUrl=URL.createObjectURL(file);
- document.getElementById("pdfPreview").src=uploadedPdfUrl;
- document.getElementById("pdfPreviewWrap").style.display="block";
- document.getElementById("pdfPages").innerHTML="";
- const oldIndex=document.getElementById("phase7PageIndex"); if(oldIndex)oldIndex.innerHTML="";
- try{
-  if(!window.pdfjsLib)throw new Error("The PDF reading library did not load. Check your internet connection, then refresh the website.");
-  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const bytes=await phase11WithTimeout(file.arrayBuffer(),30000,"Reading the selected file");
-  const loadingTask=pdfjsLib.getDocument({data:bytes.slice(0)});
-  const pdf=await phase11WithTimeout(loadingTask.promise,60000,"Opening the PDF with the drawing reader");
-  phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;
-  phase11LoadedFileKey=phase11FileKey(file);
-  phase9Annotations=[];phase9RenderList();phase7DocumentPageCount=pdf.numPages;
-  document.getElementById("phase9PageNumber").value=1;
-  status.textContent="PDF opened — processing page 1 of "+pdf.numPages+"…";
-  phase11Status.textContent="PDF workspace ready. You can select title blocks while page text is being checked.";
-  for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
-   status.textContent="Reviewing page "+pageNo+" of "+pdf.numPages+"…";
-   let text="";
-   try{
-    const page=await phase11WithTimeout(pdf.getPage(pageNo),30000,"Loading page "+pageNo);
-    const content=await phase11WithTimeout(page.getTextContent(),20000,"Extracting text from page "+pageNo);
-    text=content.items.map(item=>item.str).filter(Boolean).join(" ");
-   }catch(pageErr){
-    text="";
-    console.warn("ARCH CODE ANALYZER: text extraction skipped on page "+pageNo,pageErr);
-   }
-   uploadedPdfText+="\n\n--- PAGE "+pageNo+" ---\n"+text;
-   phase7PageRecords.push({page:pageNo,text,classification:phase7ClassifyPage(text),sheetCandidates:phase7FindSheetCandidates(text),title:phase7PageTitle(text)});
-   status.textContent="Reviewed page "+pageNo+" of "+pdf.numPages+" — "+(uploadedPdfText.length.toLocaleString())+" characters collected.";
-   if(pageNo===1){
-    document.getElementById("phase9PageNumber").value=1;
-    try{await phase9RenderPage();}catch(renderErr){console.warn("Initial drawing preview render issue",renderErr);}
-   }
-  }
-  status.textContent=file.name+" | "+pdf.numPages+" page(s) opened | "+uploadedPdfText.length.toLocaleString()+" extracted characters.";
-  document.getElementById("pdfPages").innerHTML="";
-  phase7RenderIndex();
-  document.getElementById("detSheet").value="";
-  document.getElementById("detType").value="";
-  document.getElementById("detDimensions").value=uploadedPdfText.slice(0,18000);
-  document.getElementById("pdfReviewResult").textContent="PDF loaded. Use the drawing preview and review tools below.";
-  document.getElementById("phase9PageNumber").value=1;
-  await phase9RenderPage();
-  phase11UpdateStatus();
-  const emptyPages=phase7PageRecords.filter(p=>!p.text.trim()).length;
-  if(emptyPages){
-   phase11Status.textContent="PDF workspace ready. Text could not be extracted from "+emptyPages+" page(s); those pages may be scanned. The PDF preview and title-block selection are still available.";
-  }else{
-   phase11Status.textContent="PDF ready. All "+pdf.numPages+" pages were processed. Select and verify the title block on each page before creating an anonymized copy.";
-  }
- }catch(err){
-  console.error("ARCH CODE ANALYZER PDF upload error",err);
-  if(!phase9PdfDocument){phase9PdfBytes=null;phase11LoadedFileKey="";}
-  phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
-  phase11Status.textContent="PDF workspace could not finish loading. You can keep the preview open, but title-block selection needs the drawing reader. Details: "+(err.message||String(err));
-  status.textContent="PDF preview opened, but processing stopped: "+(err.message||String(err))+". Try refreshing and uploading again. If it repeats, the PDF may need to be re-saved or optimized.";
- }
-}
-function runPreliminaryPdfReview(){
- const project = document.getElementById("detProject").value.trim() || "Not identified";
- const sheet = document.getElementById("detSheet").value.trim() || "Not identified";
- const type = document.getElementById("detType").value || "Not confirmed";
- const scale = document.getElementById("detScale").value.trim() || "Not confirmed";
- const rooms = document.getElementById("detRooms").value.trim() || "No rooms confirmed";
- const egress = document.getElementById("detEgress").value.trim() || "No egress elements confirmed";
- const dimensions = document.getElementById("detDimensions").value.trim();
- const flags = [];
- if(!document.getElementById("detScale").value.trim()) flags.push("Drawing scale has not been confirmed.");
- if(!document.getElementById("detRooms").value.trim()) flags.push("Room names and boundaries need manual confirmation.");
- if(!document.getElementById("detEgress").value.trim()) flags.push("Doors, stairs, exits, and egress paths need manual confirmation.");
- if(!dimensions) flags.push("No selectable PDF text was extracted. The PDF may be scanned or image-only.");
- if(phase7PageRecords.length && !phase7PageRecords.some(p=>p.classification.type==="Floor plan" || p.classification.type==="Life-safety / egress plan")) flags.push("No floor plan or life-safety sheet was identified from searchable text. Check the page index and PDF images.");
- if(phase7PageRecords.some(p=>!p.text.trim())) flags.push("One or more pages have no selectable text; OCR or visual review may be required.");
- if(sheet==="Not identified") flags.push("No drawing sheet number has been manually confirmed. Do not treat a project or cover-page identifier as a sheet number.");
- const report = [
- "ARCH CODE ANALYZER — PRELIMINARY PDF REVIEW",
- "Drawing file: " + (uploadedPdfName || "No PDF uploaded"),
- "Project/title: " + project,
- "Sheet: " + sheet,
- "Drawing type: " + type,
- "Scale: " + scale,
- "",
- "CONFIRMED ROOMS / SPACES",
- rooms,
- "",
- "CONFIRMED EGRESS OBSERVATIONS",
- egress,
- "",
- "REVIEW FLAGS",
- flags.length ? flags.map(x=>"• "+x).join("\n") : "• No missing confirmation fields detected by this basic checklist. This does not establish code compliance.",
- "",
- "FULL DOCUMENT PAGE INDEX (candidate classifications; verify each page)",
- ...phase7PageRecords.map(p=>"Page "+p.page+" | "+p.classification.type+" | "+p.classification.confidence+" confidence | Sheet candidates: "+(p.sheetCandidates.map(x=>x.value).join(", ")||"none")+" | "+p.title),
- "",
- "EXTRACTED DRAWING TEXT (preview)",
- dimensions.slice(0,5000),
- "",
- "NEXT CHECKS",
- "1. Confirm room boundaries, room uses, and floor areas.",
- "2. Confirm door clear widths, swings, exit locations, stairs, and route geometry.",
- "3. Confirm scale and dimensions using the original drawing.",
- "4. Select the governing jurisdiction, adopted code edition, occupancy, construction type, and sprinkler conditions.",
- "5. Run the relevant occupancy and egress calculations and verify each cited code provision."
- ].join("\n");
- latestPdfReview = report;
- document.getElementById("pdfReviewResult").textContent = report;
-}
-
-function copyPdfReview(){
- if(!latestPdfReview){ runPreliminaryPdfReview(); }
- if(navigator.clipboard && navigator.clipboard.writeText){
-  navigator.clipboard.writeText(latestPdfReview).then(()=>{document.getElementById("pdfReviewResult").textContent += "\n\nReview copied to clipboard.";}).catch(()=>{document.getElementById("pdfReviewResult").textContent += "\n\nClipboard access unavailable; select and copy the report text.";});
- }else{
-  document.getElementById("pdfReviewResult").textContent += "\n\nClipboard access unavailable; select and copy the report text.";
- }
-}
-
-async function requestAiDrawingReview(){
- const endpoint=document.getElementById("aiEndpoint").value.trim();
- const result=document.getElementById("aiReviewResult");
- if(!endpoint){result.textContent="Enter the HTTPS URL of your secure AI backend first. Do not put an AI provider API key in this website.";return;}
- if(!/^https:\/\//i.test(endpoint)){result.textContent="For security, the backend address must begin with https://.";return;}
- if(!uploadedPdfText.trim()){result.textContent="Upload a PDF construction document set first.";return;}
- const payload={
-  task:"architectural_construction_document_quality_control",
-  project:document.getElementById("detProject").value.trim(),
-  uploadedFileName:uploadedPdfName,
-  pageCount:phase7DocumentPageCount,
-  extractedDocumentText:uploadedPdfText,
-  pageIndex:phase7PageRecords.map(p=>({page:p.page,classification:p.classification.type,confidence:p.classification.confidence,title:p.title,sheetCandidates:p.sheetCandidates.map(x=>x.value)})),
-  confirmedDrawingInformation:{
-   sheetNumber:document.getElementById("detSheet").value,
-   drawingType:document.getElementById("detType").value,
-   scale:document.getElementById("detScale").value,
-   rooms:document.getElementById("detRooms").value,
-   egress:document.getElementById("detEgress").value,
-   dimensionsAndNotes:document.getElementById("detDimensions").value
-  },
-  reviewFocus:document.getElementById("phase8ReviewFocus")?.value||"",
-  instructions:document.getElementById("aiInstructions").value,
-  requiredReviewCategories:[
-   "spelling_grammar_and_drafting_consistency",
-   "architectural_quality_control",
-   "sheet_and_detail_cross_reference_validation",
-   "plan_section_elevation_schedule_coordination",
-   "missing_conflicting_or_ambiguous_information",
-   "construction_detail_review_and_research"
-  ],
-  outputRequirements:{
-   findings:[ "category","severity","sheet","page","location_or_text_excerpt","issue","why_it_matters","suggested_action","confidence","source_references" ],
-   distinguishObservedFactsFromInferences:true,
-   doNotInventSheetNumbersOrCodeRequirements:true,
-   citeTraceableOfficialCodeAndManufacturerSources:true,
-   requireArchitectConfirmation:true
-  }
- };
- result.textContent="Sending the extracted drawing information to your secure backend...";
- try{
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.message||"Backend returned HTTP "+response.status);
-  result.innerHTML="<strong>AI review response received.</strong><br><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"+escapeHTML(JSON.stringify(data,null,2))+"</pre>";
- }catch(error){result.textContent="AI review could not be completed: "+error.message+". Confirm that your backend is deployed, accepts this request, and allows this website through its CORS settings.";}
-}
-
-
-
-// PHASE 8 — LOCAL DOCUMENT QC SCREENING (heuristic candidates; not a full AI review)
-let phase8LatestQcText = "";
-function phase8RunLocalQc(){
- const summary=document.getElementById("phase8QcSummary");
- const holder=document.getElementById("phase8QcFindings");
- if(!uploadedPdfText.trim()){summary.textContent="Upload a PDF construction document set first.";return;}
- const findings=[];
- const pages=phase7PageRecords||[];
- const allText=pages.map(p=>p.text||"").join("\n");
- const indexPage=pages.find(p=>/list of drawings|drawing index|sheet index/i.test(p.text||""));
- const indexText=indexPage?indexPage.text:"";
- const knownSheets=new Set();
- (indexText.match(/\b[A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?\b/g)||[]).forEach(x=>knownSheets.add(x.replace(/\s+/g,"").replace("–","-")));
- // Obvious text anomalies and repeated words; intentionally conservative.
- const typoPatterns=[
-  {re:/\b(teh|thier|recieve|seperate|occured|wich|adn|tbe)\b/gi,label:"Possible spelling error"},
-  {re:/\b([A-Za-z]{2,})\s+\1\b/gi,label:"Repeated word"},
-  {re:/\bTYP\.\s*TYP\b/gi,label:"Repeated drafting abbreviation"}
- ];
- pages.forEach(p=>{
-  const text=p.text||"";
-  typoPatterns.forEach(rule=>{
-   rule.re.lastIndex=0;let m,count=0;
-   while((m=rule.re.exec(text))!==null&&count<8){
-    findings.push({category:"Text / spelling",severity:"Review",sheet:p.sheetCandidates?.[0]?.value||"Not confirmed",page:p.page,issue:rule.label+": “"+m[0]+"”",excerpt:text.slice(Math.max(0,m.index-65),Math.min(text.length,m.index+100)).replace(/\s+/g," ")});
-    count++;
-   }
-  });
- });
- // Extract references that look like sheet/detail identifiers and compare only against index candidates.
- const refPattern=/\b(?:SEE|REFER(?:ENCE)?\s+TO|SIM(?:ILAR)?\s+TO|TYP(?:ICAL)?\s+PER|DETAIL\s+)?([A-Z]{1,3}\s*[-–]?\s*\d{2,4}[A-Z]?)\b/gi;
- let m,refCount=0;
- while((m=refPattern.exec(allText))!==null&&refCount<250){
-  const raw=m[1],normalized=raw.replace(/\s+/g,"").replace("–","-");
-  if(knownSheets.size && !Array.from(knownSheets).some(x=>x.replace("–","-")===normalized)){
-   findings.push({category:"Cross-reference candidate",severity:"Verify",sheet:"Page "+(allText.slice(0,m.index).match(/--- PAGE (\d+) ---/g)||[]).length, page:"See excerpt",issue:"Reference "+normalized+" was not found in the detected drawing-index text.",excerpt:allText.slice(Math.max(0,m.index-75),Math.min(allText.length,m.index+100)).replace(/\s+/g," ")});
-   refCount++;
-  }
- }
- // Broad coordination prompts based on sheet content, not assertions of errors.
- const checks=[
-  {terms:["door schedule","door number","door mark"],title:"Door schedule coordination",desc:"Compare every door tag, size, rating, hardware set, and location between plans, schedules, and details."},
-  {terms:["window schedule","window type","window mark"],title:"Window schedule coordination",desc:"Compare window tags, sizes, types, glazing, and locations between plans, elevations, and schedules."},
-  {terms:["wall type","partition type","wall schedule"],title:"Wall-type coordination",desc:"Check wall-type tags against plans, wall sections, head/base details, and rated-assembly notes."},
-  {terms:["roof plan","roof detail","parapet","gravel stop"],title:"Roof and edge-detail coordination",desc:"Compare roof plan callouts with parapet, coping, gravel-stop, flashing, drainage, and termination details."},
-  {terms:["room name","room number","room schedule"],title:"Room-name and room-number coordination",desc:"Compare room names and numbers across floor plans, finish schedules, door schedules, and life-safety plans."},
-  {terms:["section","elevation","detail"],title:"Plan/section/elevation/detail coordination",desc:"Verify each callout resolves to the intended drawing and that referenced conditions agree."}
- ];
- checks.forEach(c=>{
-  if(c.terms.some(t=>allText.toLowerCase().includes(t))){
-   findings.push({category:"Architectural QC prompt",severity:"Coordination check",sheet:"Multiple / confirm",page:"Set-wide",issue:c.title+": "+c.desc,excerpt:"Triggered by matching terms in extracted document text."});
-  }
- });
- phase8LatestQcText="ARCH CODE ANALYZER — PHASE 8 PRELIMINARY QC SCREENING\nFile: "+uploadedPdfName+"\nPages: "+phase7DocumentPageCount+"\n\n"+findings.map((f,i)=>(i+1)+". ["+f.category+"] "+f.issue+"\nSeverity: "+f.severity+"\nSheet/page: "+f.sheet+" / "+f.page+"\nExcerpt: "+f.excerpt).join("\n\n")+"\n\nImportant: These are text-based screening candidates and coordination prompts, not verified design errors. Review against the actual drawing pages.";
- summary.innerHTML="<strong>Preliminary QC screening complete.</strong><br>"+findings.length+" candidate finding(s) and review prompts generated from searchable text.<br><span class='muted'>This local screening does not visually inspect drawing geometry and cannot establish that a code or design requirement is violated.</span>";
- holder.innerHTML=findings.length?findings.map((f,i)=>'<div class="result"><strong>'+ (i+1)+'. '+escapeHTML(f.category)+'</strong> <span class="small-note">('+escapeHTML(f.severity)+')</span><br>'+escapeHTML(f.issue)+'<br><span class="muted">Sheet/page: '+escapeHTML(String(f.sheet))+' / '+escapeHTML(String(f.page))+'</span><br><small>'+escapeHTML(f.excerpt)+'</small></div>').join(""):'<div class="result">No candidate findings were generated. This does not mean the document set is error-free.</div>';
-}
-function phase8CopyQcReport(){
- if(!phase8LatestQcText){document.getElementById("phase8QcSummary").textContent="Run document QC screening first.";return;}
- if(navigator.clipboard?.writeText){navigator.clipboard.writeText(phase8LatestQcText).then(()=>document.getElementById("phase8QcSummary").textContent="QC findings copied.").catch(()=>document.getElementById("phase8QcSummary").textContent=phase8LatestQcText);}
- else{document.getElementById("phase8QcSummary").textContent=phase8LatestQcText;}
-}
+// ───────────────────────── INIT
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+initPlumbing();
+loadStandards();
+initReviewUi();
+loadProject();
+renderFindings();
 </script>
 </body>
 </html>
