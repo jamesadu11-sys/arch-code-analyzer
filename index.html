@@ -1374,22 +1374,34 @@ function listPages(ps){const u=uniq(ps.map(sheetLabel));return u.slice(0,8).join
 const SHEET_PREFIXES='AD|AS|AE|AF|AI|ID|FP|FA|FS|LS|EL|MP|PL|DM|EX|CS|TS|G|T|C|L|A|I|S|M|P|E|D|Q|K|V';
 const SHEET_RE=new RegExp('(^|[^A-Za-z0-9])(('+SHEET_PREFIXES+')([-–. ]?)(\\d{1,2}\\.\\d{1,3}[A-Z]?|\\d{3}[A-Z]?|\\d{2}))(?![A-Za-z0-9\'’"”]|\\.\\d|\\s*(?:MIN|PSI|GA|HR|LB|KSI|STEEL|BOLT|GRADE|MPA)\\b)','g');
 const SPEC_TOKENS=new Set(['A-36','A-53','A-123','A-153','A-307','A-325','A-490','A-500','A-572','A-615','A-653','A-706','A-992','C-90','C-150','C-270','C-476','C-578','C-612','C-665','C-920','C-955','D-226','E-84','E-90','E-96','E-119','E-136','E-283','E-330','E-331','E-413','E-492','E-547','E-779','E-814','E-1300','E-2357']);
-function sheetTokens(text){
+function sheetTokens(text,p){
  const out=[];let m;SHEET_RE.lastIndex=0;
  while((m=SHEET_RE.exec(text))){
   const prefix=m[3],sep=m[4],num=m[5];
   if(/^\d{2}$/.test(num)&&sep!=='-'&&sep!=='–')continue;
   const index=m.index+m[1].length;
-  const before=text.slice(Math.max(0,index-12),index);
+  let from=Math.max(0,index-12);
+  if(p&&p.items&&p.items.length){
+   // Only look back within the same text label, or the label right beside it on the same line.
+   const it=itemAt(p,index);
+   if(it){let bound=it.start;const k=p.items.indexOf(it),prev=k>0?p.items[k-1]:null;
+    if(prev&&Math.abs(prev.y-it.y)<Math.max(it.h,prev.h)*.6&&it.x-(prev.x+prev.w)<.012)bound=prev.start;
+    from=Math.max(from,bound);}
+  }
+  const before=text.slice(from,index);
   if(/(ASTM|ANSI|UL|NFPA|ISO|AWS|AISC|ACI|FM|SECTION|SPEC\.?|TYPE|NO\.|#|STC|IIC|NRC)\s*$/i.test(before))continue;
   const norm=(prefix+'-'+num).toUpperCase();
-  if(SPEC_TOKENS.has(norm))continue;
+  if(SPEC_TOKENS.has(norm)){
+   // ASTM-style numbers (A-123, C-150...) are also real sheet numbers when they stand alone as a label.
+   const it=p&&p.items?itemAt(p,index):null;
+   if(!(it&&it.s.trim().replace(/–/g,'-').toUpperCase()===m[2].trim().replace(/–/g,'-').toUpperCase()))continue;
+  }
   out.push({index,raw:m[2],prefix:prefix.toUpperCase(),norm});
  }
  return out;
 }
 function detectSheet(p){
- const toks=sheetTokens(p.text);if(!toks.length)return null;
+ const toks=sheetTokens(p.text,p);if(!toks.length)return null;
  const maxH=Math.max(...p.items.map(i=>i.h),.001);
  let best=null,bestScore=-1;
  toks.forEach(t=>{
@@ -1431,7 +1443,7 @@ const INDEX_RE=/(drawing|sheet)\s+(index|list)|list\s+of\s+drawings|index\s+of\s
 function parseIndex(pages){
  const map=new Map(),idxPages=[];
  pages.filter(p=>INDEX_RE.test(p.text)).forEach(p=>{
-  const toks=sheetTokens(p.text).filter(t=>t.index!==p.sheetIndex);
+  const toks=sheetTokens(p.text,p).filter(t=>t.index!==p.sheetIndex);
   if(toks.length<3)return;
   idxPages.push(p.page);
   toks.forEach((t,i)=>{
@@ -1663,7 +1675,7 @@ function checkReferences(pages,index){
  const missing=new Map(),other=new Map();
  pages.forEach(p=>{
   if(index.idxPages.includes(p.page))return;
-  sheetTokens(p.text).forEach(t=>{
+  sheetTokens(p.text,p).forEach(t=>{
    if(t.index===p.sheetIndex||t.norm===p.sheet||present.has(t.norm))return;
    const inDisc=disc.has(t.prefix),bucket=inDisc?missing:other,key=inDisc?t.norm:t.prefix;
    if(!bucket.has(key))bucket.set(key,[]);
@@ -1740,7 +1752,7 @@ function checkSchedules(pages){
   const MARK=/(^|[^A-Za-z0-9\-\/.'"’”])([A-Z]?\d{3}[A-Z]?|[A-Z]\d{2}[A-Z]?)(?![0-9'’"”\/.\-]|\s*(?:MIN|MINUTE|HR|PSF|LBS?|DEG)\b)/g;
   const marks=new Map();
   sched.forEach(p=>{
-   const sheetSet=new Set(sheetTokens(p.text).map(t=>t.index));
+   const sheetSet=new Set(sheetTokens(p.text,p).map(t=>t.index));
    let m;MARK.lastIndex=0;
    while((m=MARK.exec(p.text))){const i=m.index+m[1].length;if(sheetSet.has(i))continue;if(!marks.has(m[2]))marks.set(m[2],{p,i,len:m[2].length});}
   });
