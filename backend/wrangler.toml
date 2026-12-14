@@ -1,4 +1,4 @@
-name = "arch-code-analyzer-ai"
+name = "arch-code-analyzer"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]

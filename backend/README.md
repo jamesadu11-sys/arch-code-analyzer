@@ -9,13 +9,13 @@ Your Anthropic API key is stored only as a Worker secret. It is never in the web
 1. **Anthropic API key.** Sign in at https://platform.claude.com, add billing credit, then go to **API keys → Create key**. Copy the key (it starts with `sk-ant-`) and keep it private.
 2. **Cloudflare account.** Sign up free at https://dash.cloudflare.com.
 3. **Connect this repository.** In the Cloudflare dashboard open **Workers & Pages → Create → Import a repository**. Connect GitHub, choose `arch-code-analyzer`, and set:
-   - Project name: `arch-code-analyzer-ai` (must match `name` in `wrangler.toml`)
+   - Project name: `arch-code-analyzer` (must match `name` in `wrangler.toml`)
    - **Root directory / path: `backend`**
    - Leave the build and deploy commands at their defaults (`npx wrangler deploy`).
 
    Select **Deploy**. Each later push to `main` redeploys it automatically.
 4. **Add the key as a secret.** Open the new Worker → **Settings → Variables and Secrets → Add**. Type: **Secret**, name `ANTHROPIC_API_KEY`, value: your key. Save (and deploy if asked).
-5. **Check it.** Open the Worker's URL (e.g. `https://arch-code-analyzer-ai.<your-subdomain>.workers.dev`) in a browser. You should see `"ok":true` and `"apiKeyConfigured":true`.
+5. **Check it.** Open the Worker's URL (e.g. `https://arch-code-analyzer.<your-subdomain>.workers.dev`) in a browser. You should see `"ok":true` and `"apiKeyConfigured":true`.
 6. **Connect the website.** On the site go to **Set Review → AI sheet review**, paste that URL into **Backend URL**, choose **Current sheet**, and run it on one sheet first.
 
 ## Deploy from the command line (alternative)
