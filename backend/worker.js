@@ -87,7 +87,7 @@ export default {
     // Tolerate a key pasted with spaces, line breaks or quote marks around it.
     const rawKey = String(env.ANTHROPIC_API_KEY || "");
     // If extra text was pasted with the key (e.g. "export ANTHROPIC_API_KEY=sk-ant-api..."), use just the key.
-    const found = rawKey.match(/sk-ant-api\d*-[A-Za-z0-9_-]+/);
+    const found = rawKey.match(/sk-ant-[a-z]+\d*-[A-Za-z0-9_-]+/);
     const apiKey = found ? found[0] : rawKey.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
     const origin = request.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "https://jamesadu11-sys.github.io").split(",").map(s => s.trim()).filter(Boolean);
@@ -98,7 +98,7 @@ export default {
       "Vary": "Origin"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!apiKey, apiKeyLooksLikeAnApiKey: apiKey.startsWith("sk-ant-api"), apiKeyLength: apiKey.length, extraTextRemoved: !!found && found[0] !== rawKey.trim(), allowedOrigins: allowed }, 200, cors);
+    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!apiKey, apiKeyLooksLikeAnApiKey: /^sk-ant-[a-z]+\d*-/.test(apiKey), apiKeyType: (apiKey.match(/^sk-ant-[a-z]+/) || ["unknown"])[0], apiKeyHasSpacesInside: /\s/.test(apiKey), apiKeyLength: apiKey.length, extraTextRemoved: !!found && found[0] !== rawKey.trim(), allowedOrigins: allowed }, 200, cors);
     if (request.method !== "POST") return json({ message: "Use POST." }, 405, cors);
     if (!apiKey) return json({ message: "The ANTHROPIC_API_KEY secret is not set on the Worker." }, 500, cors);
     if (allowed.length && !allowed.includes(origin)) return json({ message: "This site is not allowed to use the backend." }, 403, cors);
@@ -135,7 +135,7 @@ export default {
       return json({ findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage }, 200, cors);
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) return json({ message: "Rate limited by the Claude API. Wait a minute and retry." }, 429, cors);
-      if (e instanceof Anthropic.AuthenticationError) return json({ message: "Anthropic rejected the API key saved in Cloudflare (" + (e.message || "401") + "). Create a new key at platform.claude.com > API keys and save it again as the ANTHROPIC_API_KEY secret." + (apiKey.startsWith("sk-ant-api") ? "" : " The saved value does not start with sk-ant-api, so it is not an API key.") }, 502, cors);
+      if (e instanceof Anthropic.AuthenticationError) return json({ message: "Anthropic rejected the API key saved in Cloudflare (401). Create a new key at platform.claude.com > API keys, copy it with the copy button, and save it again as the ANTHROPIC_API_KEY secret." + (/^sk-ant-[a-z]+\d*-/.test(apiKey) ? " The key has the right format, so it was probably copied incompletely or has been deleted." : " The saved value does not start with sk-ant-, so it is not an Anthropic API key.") }, 502, cors);
       if (e instanceof Anthropic.APIError) return json({ message: `Claude API error ${e.status}: ${e.message}` }, 502, cors);
       return json({ message: "Backend error: " + (e?.message || String(e)) }, 500, cors);
     }
