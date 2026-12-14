@@ -9,3 +9,6 @@ ALLOWED_ORIGINS = "https://jamesadu11-sys.github.io"
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
 # Secret (never commit it): npx wrangler secret put ANTHROPIC_API_KEY
+
+[observability]
+enabled = true
