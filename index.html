@@ -301,6 +301,9 @@ footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12p
  </div>
  <div class="progress" id="pdfProgress"><div></div></div>
  <div class="result" id="pdfStatus">No drawing set uploaded yet.</div>
+ <label for="specPdf" style="margin-top:16px">Project specification / project manual (optional PDF)</label>
+ <input id="specPdf" type="file" accept="application/pdf,.pdf" onchange="handleSpecUpload(event)">
+ <div class="field-help" id="specStatus">Adding the spec lets the review check that spec sections cited on the drawings exist, and gives the AI review the referenced spec text.</div>
  <label style="margin-top:16px">Checks to run</label>
  <div class="checks" id="checkToggles"></div>
  <div class="action-row"><button onclick="runReview()">Re-run review</button></div>
@@ -331,8 +334,8 @@ footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12p
 
 <div class="panel" id="phase9MarkupPanel">
  <div class="panel-head"><div><div class="kicker"><span class="step-no">3</span>Drawing workspace</div><h2>Sheet viewer &amp; markups</h2></div>
-  <div class="action-row" style="margin-top:0"><button class="small" onclick="phase9ExportAnnotatedPdf()">Export marked-up PDF</button></div></div>
- <p class="muted">Findings with a known location are outlined on the sheet. Choose <em>Show on sheet</em> to jump to one. To add your own comment, write the note, select <em>Place markup</em>, then click the drawing.</p>
+  <div class="action-row" style="margin-top:0"><button class="small" onclick="phase9ExportAnnotatedPdf()">Export combined marked-up PDF</button></div></div>
+ <p class="muted">Findings with a known location are outlined on the sheet. Choose <em>Show on sheet</em> to jump to one. To add your own markup, write the note, select <em>Place markup</em>, then drag a box on the drawing for a revision cloud (or click for a numbered tag). Every markup can be edited, moved or deleted in the register below.</p>
  <div class="viewer-bar">
   <button class="secondary small" onclick="viewerStep(-1)" aria-label="Previous page">◀ Prev</button>
   <div style="flex:1 1 220px"><select id="viewerSheet" onchange="viewerGo(Number(this.value))"><option value="1">Page 1</option></select></div>
@@ -340,7 +343,7 @@ footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12p
   <button class="secondary small" onclick="viewerStep(1)" aria-label="Next page">Next ▶</button>
  </div>
  <div class="input-grid" style="margin-top:4px">
-  <div><label for="phase9Category">Markup category</label><select id="phase9Category"><option>Code: egress &amp; life safety</option><option>Code: accessibility</option><option>Code: plumbing fixtures</option><option>Cross-sheet coordination</option><option>Keynotes</option><option>Schedules</option><option>Title block &amp; sheet index</option><option>Missing information</option><option>Spelling &amp; terminology</option><option>Firm standards</option><option>Detail refinement</option></select></div>
+  <div><label for="phase9Category">Markup category</label><select id="phase9Category"><option>Code: egress &amp; life safety</option><option>Code: accessibility</option><option>Code: plumbing fixtures</option><option>Cross-sheet coordination</option><option>Keynotes</option><option>Schedules</option><option>Title block &amp; sheet index</option><option>Missing information</option><option>Spelling &amp; terminology</option><option>Firm standards</option><option>Code: structural &amp; MEP</option><option>Specification coordination</option><option>Detail refinement</option></select></div>
   <div><label for="phase9Severity">Severity</label><select id="phase9Severity"><option>Minor</option><option>Major</option><option>Critical</option><option>Info</option></select></div>
  </div>
  <label for="phase9Note">Markup note / suggested correction</label>
@@ -383,18 +386,18 @@ footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12p
  </div>
 </details>
 
-<details class="collapse">
- <summary>AI review connection <span>Optional: send findings to your own secure backend</span></summary>
- <div class="inner">
-  <p class="muted">This page sends the extracted text, sheet index and findings to a backend you control, which then calls the AI service. Never paste an AI API key into this page or into the GitHub HTML.</p>
-  <label for="aiEndpoint">Secure backend URL</label>
-  <input id="aiEndpoint" type="url" placeholder="https://your-secure-backend.example/analyze">
-  <label for="aiInstructions">Additional review instructions</label>
-  <textarea id="aiInstructions" placeholder="Review the complete construction set for code compliance, cross-sheet coordination, schedule and keynote consistency, and missing information. Cite traceable official code sections."></textarea>
-  <button onclick="requestAiDrawingReview()">Send set for AI review</button>
-  <div class="result" id="aiReviewResult">No AI connection configured. All built-in checks run locally.</div>
+<div class="panel" id="aiPanel">
+ <div class="kicker">AI sheet review</div>
+ <h2>AI code &amp; coordination review</h2>
+ <p class="muted">Claude reads each sheet's image and text. It checks egress, accessibility, fire ratings and structural/MEP requirements, the referenced spec sections, and coordination with the rest of the set. Findings are added to the issue register and placed on the drawing as revision clouds you can edit, move or delete.</p>
+ <div class="input-grid">
+  <div><label for="aiEndpoint">Backend URL</label><input id="aiEndpoint" type="url" placeholder="https://arch-code-analyzer-ai.your-name.workers.dev" onchange="try{localStorage.setItem('archAiEndpoint',this.value.trim())}catch(e){}"></div>
+  <div><label for="aiScope">Sheets to review</label><select id="aiScope"><option value="current">Current sheet in the viewer</option><option value="drawings">All drawing sheets</option><option value="flagged">Sheets with open findings</option><option value="all">Every page</option></select></div>
  </div>
-</details>
+ <label><input type="checkbox" id="aiClouds" checked>Place AI findings on the drawing as revision clouds</label>
+ <div class="action-row"><button id="aiRunBtn" onclick="runAiReview()">Run AI review</button><button class="secondary" id="aiStopBtn" onclick="aiStop=true" disabled>Stop</button></div>
+ <div class="result" id="aiReviewResult">Set up the backend once (see <code>backend/README.md</code> in the repository), paste its URL above, then run the review. Each sheet is one billed Claude request.</div>
+</div>
 </section>
 
 <!-- CODE ANALYSIS -->
@@ -1332,7 +1335,8 @@ function termRegex(text){
 const CATS={
  EG:'Code: egress & life safety',AC:'Code: accessibility',PL:'Code: plumbing fixtures',
  XR:'Cross-sheet coordination',KN:'Keynotes',SC:'Schedules',TB:'Title block & sheet index',
- MI:'Missing information',SP:'Spelling & terminology',FS:'Firm standards'
+ MI:'Missing information',SP:'Spelling & terminology',FS:'Firm standards',
+ SM:'Code: structural & MEP',SPC:'Specification coordination'
 };
 const SEV_ORDER={Critical:0,Major:1,Minor:2,Info:3};
 const REVIEW={pages:[],index:new Map(),indexPages:[],findings:[],ran:false};
@@ -1780,10 +1784,8 @@ const VARIANTS=[
  {terms:["stainless steel","stainless-steel"],label:"Stainless steel"},
  {terms:["waterproofing","water proofing","water-proofing"],label:"Waterproofing"},
  {terms:["vapor barrier","vapour barrier","vapor retarder"],label:"Vapor barrier / retarder"},
- {terms:["air barrier","air/vapor barrier","air-barrier"],label:"Air barrier"},
- {terms:["a.f.f.","aff"],label:"Above finished floor"},
- {terms:["typ.","typical"],label:"Typical"},
- {terms:["concrete masonry unit","cmu"],label:"CMU"}
+ {terms:["air barrier","air/vapor barrier","air-barrier"],label:"Air barrier"}
+
 ];
 function checkSpelling(pages){
  pages.forEach(p=>{
@@ -1795,6 +1797,8 @@ function checkSpelling(pages){
   const rep=/\b([A-Za-z]{3,})\s+\1\b/gi;let m,c=0;
   while((m=rep.exec(T))&&c<3){
    if(/^(TYP|SIM|EQ|DN|UP)$/i.test(m[1]))continue;
+   // Two separate text runs (e.g. a label next to a note) are not a typo.
+   const i1=itemAt(p,m.index),i2=itemAt(p,m.index+m[0].length-1);if(!i1||i1!==i2)continue;
    c++;addFinding(Object.assign(findAt(p,m.index,m.index+m[0].length),{cat:'SP',check:'Repeated word',sev:'Info',conf:'Low',issue:'Repeated word: "'+m[0]+'".',detail:'Check whether the word is duplicated by mistake or is two separate labels next to each other.'}));
   }
  });
@@ -1826,6 +1830,36 @@ function checkStandards(pages){
  });
 }
 
+// Spec sections cited on the drawings must exist in the uploaded project manual.
+const SPEC_NUM='(\\d{2}\\s?\\d{2}\\s?\\d{2}(?:\\.\\d{2})?)';
+function normSpec(n){return n.replace(/\s/g,'');}
+function specRefsOn(text){
+ const re=new RegExp('(?:SPEC(?:IFICATION)?S?\\.?\\s*(?:SECTION|SEC\\.)?|SECTION|SEC\\.)\\s*'+SPEC_NUM+'(?![\\d.]*\\.[A-Z])','gi');
+ const out=[];let m;while((m=re.exec(text)))out.push({num:normSpec(m[1]),index:m.index,len:m[0].length});return out;
+}
+function checkSpecRefs(pages){
+ if(!REVIEW.spec||!REVIEW.spec.sections.size)return;
+ const missing=new Map();
+ pages.forEach(p=>{if(!p.drawing)return;specRefsOn(p.text).forEach(r=>{if(!REVIEW.spec.sections.has(r.num)){if(!missing.has(r.num))missing.set(r.num,[]);missing.get(r.num).push({p,r});}});});
+ missing.forEach((refs,num)=>{const f=refs[0];addFinding(Object.assign(findAt(f.p,f.r.index,f.r.index+f.r.len),{cat:'SPC',check:'Spec section not in manual',sev:'Major',conf:'Medium',issue:'Spec section '+num.replace(/^(\d{2})(\d{2})(\d{2})/,'$1 $2 $3')+' is cited on the drawings but isn\'t in the project manual.',detail:'Cited on '+listPages(refs.map(x=>x.p))+'. Add the section to the project manual or correct the reference ('+REVIEW.spec.name+' has '+REVIEW.spec.sections.size+' sections).'}));});
+}
+async function handleSpecUpload(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const st=$('specStatus');st.textContent='Reading specification…';
+ try{
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  let text='';
+  for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n);const c=await pg.getTextContent();text+='\n'+c.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('');if(n%20===0)st.textContent='Reading specification… page '+n+' of '+pdf.numPages;}
+  const sections=new Map();const re=new RegExp('SECTION\\s+'+SPEC_NUM+'\\s*[-–—:]?\\s*([A-Z][A-Z0-9 ,&\'\\-\\/]{3,70})','g');let m;
+  while((m=re.exec(text))){const k=normSpec(m[1]);if(!sections.has(k))sections.set(k,{title:m[2].trim().replace(/\s+PART\s+1.*$/,''),start:m.index});}
+  const keys=[...sections.keys()];
+  keys.forEach((k,i)=>{const s=sections.get(k);const nextStart=i+1<keys.length?sections.get(keys[i+1]).start:text.length;s.text=text.slice(s.start,nextStart);});
+  REVIEW.spec={name:file.name,sections,pages:pdf.numPages};
+  st.innerHTML='<strong>'+escapeHTML(file.name)+'</strong> · '+pdf.numPages+' pages · '+sections.size+' spec sections found'+(sections.size?'':' <span class="status-warn">(no "SECTION 00 00 00" headings found; is this a searchable PDF?)</span>');
+  if(REVIEW.pages.length)runReview();
+ }catch(e){st.textContent='Couldn\'t read the specification: '+e.message;}
+}
+
 function enabledCats(){
  const on={};document.querySelectorAll('#checkToggles input').forEach(i=>on[i.dataset.cat]=i.checked);
  return k=>on[k]!==false;
@@ -1844,6 +1878,7 @@ function runReview(){
  const pages=REVIEW.pages;
  if(!pages.length){$('reviewSummary').textContent='Upload a PDF drawing set first.';show('review');return;}
  const t0=performance.now();
+ const keepAi=REVIEW.findings.filter(f=>f.source==='AI');
  REVIEW.findings=[];
  const index=parseIndex(pages);REVIEW.index=index.map;REVIEW.indexPages=index.idxPages;
  const on=enabledCats();
@@ -1858,8 +1893,10 @@ function runReview(){
  run('MI',()=>checkMissingInfo(pages));
  run('SP',()=>checkSpelling(pages));
  run('FS',()=>checkStandards(pages));
+ run('SPC',()=>checkSpecRefs(pages));
  REVIEW.findings.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]||(+a.page||0)-(+b.page||0));
  REVIEW.findings.forEach((f,i)=>f.id=i+1);
+ REVIEW.findings.push(...keepAi);
  REVIEW.ran=true;REVIEW.ms=Math.round(performance.now()-t0);
  renderReview();
  if(phase9PdfDocument)phase9DrawOverlay(currentPage());
@@ -1937,8 +1974,8 @@ function findingNote(f){return '#'+f.id+' '+f.issue+(f.cite?' ['+f.cite+']':'');
 function findingToMarkup(id,silent){
  const f=findingById(id);if(!f||f.markup)return false;
  const page=Number(f.page);if(!page)return false;
- const b=f.box||{x:.5,y:.5,w:0,h:0};
- phase9Annotations.push({page,x:Math.min(.97,b.x+b.w+.012),y:Math.max(.03,b.y),category:CATS[f.cat],severity:f.sev,note:findingNote(f),findingId:f.id});
+ const b=f.box?clampBox({x:f.box.x-.006,y:f.box.y-.006,w:f.box.w+.012,h:f.box.h+.012}):null;
+ phase9Annotations.push({page,x:b?b.x+b.w:.5,y:b?b.y:.5,box:b,category:CATS[f.cat],severity:f.sev,note:findingNote(f),findingId:f.id});
  f.markup=true;
  if(!silent){phase9RenderList();phase9DrawOverlay(currentPage());renderFindings();toast('Markup added on '+f.sheet+'.');}
  return true;
@@ -1975,11 +2012,57 @@ function viewerGo(n,scroll){
  phase9RenderPage().then(()=>{if(scroll)$('phase9CanvasStage').scrollIntoView({behavior:'smooth',block:'center'});});
 }
 function viewerStep(d){viewerFocus=null;viewerGo(currentPage()+d);}
+let phase9MoveIndex=null,markDrag=null;
 function phase9StartPlacement(){
  if(!phase9PdfDocument){$('phase9PlacementStatus').textContent="Upload a PDF first.";return;}
  if(!$('phase9Note').value.trim()){$('phase9PlacementStatus').textContent="Enter the issue or correction note first.";return;}
- phase9PlacementActive=true;$('phase9OverlayCanvas').style.cursor='crosshair';
- $('phase9PlacementStatus').textContent="Placing a markup: click the exact location on the drawing.";
+ phase9MoveIndex=null;armPlacement("Placing a markup: drag a box on the drawing for a revision cloud, or click for a numbered tag.");
+}
+function armPlacement(msg){
+ phase9PlacementActive=true;const o=$('phase9OverlayCanvas');o.style.cursor='crosshair';o.style.touchAction='none';
+ $('phase9PlacementStatus').textContent=msg;
+}
+function phase9MoveMarkup(i){
+ const a=phase9Annotations[i];if(!a)return;
+ phase9MoveIndex=i;viewerFocus=null;viewerGo(a.page,true);
+ armPlacement("Moving markup "+(i+1)+": drag a new revision cloud, or click a new spot. You can also change pages first.");
+}
+// Revision cloud: scalloped arcs around a rectangle, in top-left (y-down) coordinates.
+function cloudSegments(x,y,w,h,bump){
+ const segs=[];
+ const edge=(ax,ay,bx,by,nx,ny)=>{const len=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.round(len/(bump*2))),s=len/n;
+  for(let i=0;i<n;i++){const x0=ax+(bx-ax)*i/n,y0=ay+(by-ay)*i/n,x1=ax+(bx-ax)*(i+1)/n,y1=ay+(by-ay)*(i+1)/n;segs.push([x0,y0,(x0+x1)/2+nx*s*.65,(y0+y1)/2+ny*s*.65,x1,y1]);}};
+ edge(x,y,x+w,y,0,-1);edge(x+w,y,x+w,y+h,1,0);edge(x+w,y+h,x,y+h,0,1);edge(x,y+h,x,y,-1,0);
+ return segs;
+}
+function cloudBump(w,h,scale){return Math.max(4*scale,Math.min(14*scale,Math.min(w,h)/3));}
+function drawCloud(ctx,x,y,w,h,color,lw){
+ const segs=cloudSegments(x,y,w,h,cloudBump(w,h,lw*1.6));
+ ctx.save();ctx.beginPath();ctx.moveTo(segs[0][0],segs[0][1]);segs.forEach(g=>ctx.quadraticCurveTo(g[2],g[3],g[4],g[5]));ctx.closePath();
+ ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.stroke();ctx.restore();
+}
+function markupPointer(ev,phase,pageNum){
+ const o=$('phase9OverlayCanvas'),r=o.getBoundingClientRect();if(!r.width||!r.height)return;
+ ev.preventDefault();
+ const x=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
+ if(phase==='down'){markDrag={x,y,id:ev.pointerId};try{o.setPointerCapture(ev.pointerId);}catch(e){}return;}
+ if(!markDrag||markDrag.id!==ev.pointerId)return;
+ const box={x:Math.min(markDrag.x,x),y:Math.min(markDrag.y,y),w:Math.abs(x-markDrag.x),h:Math.abs(y-markDrag.y)};
+ if(phase==='move'){phase9DrawOverlay(pageNum);drawCloud(o.getContext('2d'),box.x*o.width,box.y*o.height,box.w*o.width,box.h*o.height,'#e53935',Math.max(2,o.width/600));return;}
+ markDrag=null;try{o.releasePointerCapture(ev.pointerId);}catch(e){}
+ const isBox=box.w*r.width>10&&box.h*r.height>10;
+ const target=phase9MoveIndex!==null?phase9Annotations[phase9MoveIndex]:null;
+ if(target){
+  target.page=pageNum;
+  if(isBox)target.box=box;else if(target.box)target.box=clampBox({x:x-target.box.w/2,y:y-target.box.h/2,w:target.box.w,h:target.box.h});
+  target.x=target.box?target.box.x+target.box.w:x;target.y=target.box?target.box.y:y;
+  $('phase9PlacementStatus').textContent="Markup "+(phase9MoveIndex+1)+" moved to page "+pageNum+".";
+ }else{
+  phase9Annotations.push({page:pageNum,x:isBox?box.x+box.w:x,y:isBox?box.y:y,box:isBox?box:null,category:$('phase9Category').value,severity:$('phase9Severity').value,note:$('phase9Note').value.trim()});
+  $('phase9PlacementStatus').textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another, or export the combined PDF.";
+ }
+ phase9MoveIndex=null;phase9PlacementActive=false;o.style.cursor='default';o.style.touchAction='auto';
+ phase9RenderList();phase9DrawOverlay(pageNum);
 }
 async function phase9RenderPage(){
  if(!phase9PdfDocument)return;
@@ -2007,17 +2090,11 @@ async function phase9RenderPage(){
  overlay.style.width=r.width+"px";overlay.style.height=r.height+"px";overlay.style.maxWidth="none";overlay.style.left="0px";overlay.style.top="0px";
  phase9DrawOverlay(pageNum);
 
- overlay.onclick=function(ev){
-  if(phase11RedactionMode||!phase9PlacementActive)return;
-  const r=overlay.getBoundingClientRect();
-  const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
-  phase9Annotations.push({page:pageNum,x,y,category:$('phase9Category').value,severity:$('phase9Severity').value,note:$('phase9Note').value.trim()});
-  phase9PlacementActive=false;overlay.style.cursor='default';phase9RenderList();phase9DrawOverlay(pageNum);
-  $('phase9PlacementStatus').textContent="Markup "+phase9Annotations.length+" placed on page "+pageNum+". Add another, or export the marked-up PDF.";
- };
- overlay.style.pointerEvents="auto";overlay.style.touchAction=phase11RedactionMode?"none":"auto";
+ overlay.onclick=null;
+ overlay.style.pointerEvents="auto";overlay.style.touchAction=phase11RedactionMode||phase9PlacementActive?"none":"auto";
  overlay.style.cursor=phase11RedactionMode||phase9PlacementActive?"crosshair":"default";
  overlay.onpointerdown=function(ev){
+  if(phase9PlacementActive&&!phase11RedactionMode)return markupPointer(ev,'down',pageNum);
   if(!phase11RedactionMode)return;
   ev.preventDefault();
   const r=overlay.getBoundingClientRect();if(!r.width||!r.height)return;
@@ -2026,6 +2103,7 @@ async function phase9RenderPage(){
   $('phase11Status').textContent="Dragging… keep holding and move to the opposite corner of the title block.";
  };
  overlay.onpointermove=function(ev){
+  if(markDrag)return markupPointer(ev,'move',pageNum);
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
   ev.preventDefault();
   const r=overlay.getBoundingClientRect();
@@ -2038,6 +2116,7 @@ async function phase9RenderPage(){
   c.strokeStyle="#e11d48";c.lineWidth=Math.max(3,overlay.width/500);c.strokeRect(x,y,w,h);
  };
  overlay.onpointerup=function(ev){
+  if(markDrag)return markupPointer(ev,'up',pageNum);
   if(!phase11RedactionMode||!phase11DragStart||phase11DragStart.pointerId!==ev.pointerId)return;
   ev.preventDefault();
   const r=overlay.getBoundingClientRect();
@@ -2050,7 +2129,7 @@ async function phase9RenderPage(){
   $('phase11Status').textContent="Selection saved on page "+pageNum+". Check that only the title block is black and the drawing area is still visible. If the selection is wrong, clear it and try again.";
   try{overlay.releasePointerCapture(ev.pointerId);}catch(e){}
  };
- overlay.onpointercancel=function(){phase11DragStart=null;phase9DrawOverlay(pageNum);$('phase11Status').textContent="Selection cancelled. Select the title block again.";};
+ overlay.onpointercancel=function(){markDrag=null;phase11DragStart=null;phase9DrawOverlay(pageNum);$('phase11Status').textContent="Selection cancelled. Select the title block again.";};
 }
 const SEV_COLOR={Critical:'#dc2626',Major:'#ea580c',Minor:'#ca8a04',Info:'#2563eb'};
 function phase9DrawOverlay(pageNum){
@@ -2069,39 +2148,81 @@ function phase9DrawOverlay(pageNum){
   ctx.restore();
  });
  const R=Math.max(12,c.width/90);
- phase9Annotations.forEach((a,i)=>{if(a.page!==pageNum)return;const x=a.x*c.width,y=a.y*c.height;ctx.beginPath();ctx.arc(x,y,R,0,Math.PI*2);ctx.fillStyle="#e53935";ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.round(R)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(i+1),x,y);ctx.textAlign="start";});
+ phase9Annotations.forEach((a,i)=>{if(a.page!==pageNum)return;const col=SEV_COLOR[a.severity]||'#e53935';if(a.box)drawCloud(ctx,a.box.x*c.width,a.box.y*c.height,a.box.w*c.width,a.box.h*c.height,col,Math.max(2,c.width/600));const x=a.x*c.width,y=a.y*c.height;ctx.beginPath();ctx.arc(x,y,R,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.round(R)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(i+1),x,y);ctx.textAlign="start";});
  (phase11Redactions[pageNum]||[]).forEach(r=>{ctx.fillStyle="#000";ctx.fillRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);ctx.strokeStyle="#ffcc00";ctx.lineWidth=3;ctx.strokeRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);});
 }
 function phase9RenderList(){
  const el=$('phase9MarkupList');if(!phase9Annotations.length){el.textContent="No PDF markups placed yet.";return;}
- el.innerHTML=phase9Annotations.map((a,i)=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="sev sev-'+(SEV_ORDER[a.severity]!==undefined?a.severity:'Info')+'">'+escapeHTML(a.severity)+'</span> <strong>'+(i+1)+'. Page '+a.page+' · '+escapeHTML(a.category)+'</strong><br>'+escapeHTML(a.note)+'<div class="finding-actions"><button class="secondary small" onclick="phase9GoToMarkup('+i+')">View on PDF</button><button class="ghost small" onclick="phase9DeleteMarkup('+i+')">Remove</button></div></div>').join("");
+ el.innerHTML=phase9Annotations.map((a,i)=>'<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="finding-top"><strong style="color:var(--text)">'+(i+1)+'. Page '+a.page+'</strong><span>· '+escapeHTML(a.category)+'</span><span>· '+(a.box?'Revision cloud':'Tag')+'</span>'+(a.source==='AI'?'<span>· AI</span>':'')+'</div>'+
+  '<div class="input-grid" style="grid-template-columns:140px 1fr;margin-top:6px"><select onchange="phase9EditMarkup('+i+',\'severity\',this.value)">'+['Critical','Major','Minor','Info'].map(v=>'<option'+(v===a.severity?' selected':'')+'>'+v+'</option>').join('')+'</select>'+
+  '<textarea style="min-height:44px" onchange="phase9EditMarkup('+i+',\'note\',this.value)">'+escapeHTML(a.note)+'</textarea></div>'+
+  '<div class="finding-actions"><button class="secondary small" onclick="phase9GoToMarkup('+i+')">View on PDF</button><button class="secondary small" onclick="phase9MoveMarkup('+i+')">Move / redraw</button><button class="ghost small" onclick="phase9DeleteMarkup('+i+')">Delete</button></div></div>').join("");
 }
+function phase9EditMarkup(i,field,value){const a=phase9Annotations[i];if(!a)return;a[field]=value;if(field==='severity')phase9DrawOverlay(currentPage());}
 function phase9GoToMarkup(i){viewerFocus=null;viewerGo(phase9Annotations[i].page,true);}
 function phase9DeleteMarkup(i){const a=phase9Annotations[i];if(a&&a.findingId){const f=findingById(a.findingId);if(f)f.markup=false;}phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();renderFindings();}
 async function phase9ExportAnnotatedPdf(){
- if(!phase9PdfBytes||!phase9Annotations.length){$('phase9PlacementStatus').textContent="Upload a PDF and add at least one markup before exporting.";return;}
- if(!window.PDFLib){$('phase9PlacementStatus').textContent="The PDF export library didn't load. Check your internet connection and refresh.";return;}
+ const st=$('phase9PlacementStatus');
+ if(!phase9PdfBytes||!phase9Annotations.length){st.textContent="Upload a PDF and add at least one markup before exporting.";return;}
+ if(!window.PDFLib){st.textContent="The PDF export library didn't load. Check your internet connection and refresh.";return;}
  try{
-  const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes),font=await pdfDoc.embedFont(StandardFonts.Helvetica),pages=pdfDoc.getPages();
+  st.textContent="Building the combined marked-up PDF…";
+  const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes,{ignoreEncryption:true});
+  const font=await pdfDoc.embedFont(StandardFonts.Helvetica),bold=await pdfDoc.embedFont(StandardFonts.HelveticaBold),pages=pdfDoc.getPages();
   const col={Critical:rgb(.86,.15,.15),Major:rgb(.92,.35,.05),Minor:rgb(.75,.52,.02),Info:rgb(.15,.39,.92)};
-  const safe=s=>String(s).replace(/[^\x20-\x7E]/g,ch=>({'–':'-','—':'-','‘':"'",'’':"'",'“':'"','”':'"','≥':'>=','≤':'<=','×':'x','§':'Sec.','½':'1/2','¼':'1/4','¾':'3/4','…':'...','·':'-','→':'->'}[ch]||' '));
+  const safe=t=>String(t??'').replace(/[^\x20-\x7E]/g,ch=>({'–':'-','—':'-','‘':"'",'’':"'",'“':'"','”':'"','≥':'>=','≤':'<=','×':'x','§':'Sec.','½':'1/2','¼':'1/4','¾':'3/4','…':'...','·':'-','→':'->','✓':'v'}[ch]||' '));
+  const wrap=(t,f,size,max)=>{const out=[];let line='';safe(t).split(/\s+/).forEach(w=>{const test=line?line+' '+w:w;if(f.widthOfTextAtSize(test,size)>max&&line){out.push(line);line=w;}else line=test;});if(line)out.push(line);return out;};
+  // 1) Markups drawn on their sheets.
   phase9Annotations.forEach((a,i)=>{
    const page=pages[a.page-1];if(!page)return;
-   const size=page.getSize(),x=a.x*size.width,y=(1-a.y)*size.height,c=col[a.severity]||rgb(.88,.12,.12);
-   const fs=Math.max(7,Math.min(11,size.width/180));
+   const {width:W,height:H}=page.getSize(),c=col[a.severity]||rgb(.88,.12,.12),fs=Math.max(7,Math.min(11,W/180));
+   if(a.box){
+    const bx=a.box.x*W,by=a.box.y*H,bw=a.box.w*W,bh=a.box.h*H;
+    const segs=cloudSegments(bx,by,bw,bh,cloudBump(bw,bh,fs/5));
+    const path='M '+segs[0][0].toFixed(2)+' '+segs[0][1].toFixed(2)+' '+segs.map(g=>'Q '+g.slice(2).map(v=>v.toFixed(2)).join(' ')).join(' ')+' Z';
+    page.drawSvgPath(path,{x:0,y:H,borderColor:c,borderWidth:Math.max(1,fs/6)});
+   }
+   const x=a.x*W,y=(1-a.y)*H;
    page.drawCircle({x,y,size:fs*1.3,color:c,borderColor:rgb(1,1,1),borderWidth:1});
-   page.drawText(String(i+1),{x:x-fs*.3*String(i+1).length,y:y-fs*.35,size:fs,font,color:rgb(1,1,1)});
-   const label=safe((i+1)+". "+a.category+" / "+a.severity+": "+a.note);
-   const max=Math.max(180,Math.min(380,size.width*.3));const words=label.split(/\s+/);let lines=[],line="";
-   words.forEach(w=>{const test=line?line+" "+w:w;if(font.widthOfTextAtSize(test,fs*.8)>max&&line){lines.push(line);line=w;}else line=test;});if(line)lines.push(line);
-   const lx=Math.min(x+fs*1.8,size.width-max-8);let yy=Math.max(lines.length*fs+6,y-fs*2.2);
-   page.drawRectangle({x:lx-3,y:yy-(lines.length-1)*fs-3,width:max+6,height:lines.length*fs+4,color:rgb(1,1,1),opacity:.85,borderColor:c,borderWidth:.6});
-   lines.forEach(t=>{page.drawText(t,{x:lx,y:yy,size:fs*.8,font,color:c});yy-=fs;});
+   page.drawText(String(i+1),{x:x-bold.widthOfTextAtSize(String(i+1),fs)/2,y:y-fs*.35,size:fs,font:bold,color:rgb(1,1,1)});
+   const max=Math.max(160,Math.min(360,W*.28)),lines=wrap((i+1)+'. '+a.severity+' - '+a.note,font,fs*.8,max);
+   const lx=Math.min(x+fs*1.8,W-max-8),top=Math.min(H-8,y+fs*.4),hgt=lines.length*fs+4;
+   const ly=Math.max(hgt+4,top);
+   page.drawRectangle({x:lx-3,y:ly-hgt+fs*.8,width:max+6,height:hgt,color:rgb(1,1,1),opacity:.88,borderColor:c,borderWidth:.6});
+   lines.forEach((t,k)=>page.drawText(t,{x:lx,y:ly-k*fs,size:fs*.8,font,color:c}));
   });
+  // 2) Issue log pages at the front of the same PDF.
+  const LW=792,LH=612,m=36,colX=[m,m+28,m+88,m+168,m+300],noteW=LW-m-colX[4];
+  const order=phase9Annotations.map((a,i)=>({a,i})).sort((p,q)=>(SEV_ORDER[p.a.severity]??9)-(SEV_ORDER[q.a.severity]??9)||p.a.page-q.a.page);
+  const sheetOf=n=>(REVIEW.pages[n-1]&&REVIEW.pages[n-1].sheet)||'';
+  let logPages=[],pg=null,yy=0,insertAt=0;
+  const newPage=()=>{pg=pdfDoc.insertPage(insertAt++,[LW,LH]);logPages.push(pg);yy=LH-m;
+   if(logPages.length===1){
+    pg.drawText('MARKUP & ISSUE LOG',{x:m,y:yy-6,size:16,font:bold,color:rgb(.1,.15,.3)});yy-=26;
+    const proj=$('project').value.trim()||'Project not entered';
+    pg.drawText(safe(proj+'  |  '+(uploadedPdfName||'')+'  |  '+new Date().toLocaleDateString()),{x:m,y:yy,size:9,font,color:rgb(.3,.3,.3)});yy-=14;
+    const cnt=['Critical','Major','Minor','Info'].map(v=>phase9Annotations.filter(a=>a.severity===v).length+' '+v).join('   ');
+    pg.drawText(safe(phase9Annotations.length+' markups:   '+cnt+'   |   Code basis: '+$('edition').value),{x:m,y:yy,size:9,font,color:rgb(.3,.3,.3)});yy-=20;
+   }
+   ['#','Severity','Sheet / page','Category','Note'].forEach((h,k)=>pg.drawText(h,{x:colX[k],y:yy,size:8,font:bold,color:rgb(.35,.35,.35)}));
+   yy-=5;pg.drawLine({start:{x:m,y:yy},end:{x:LW-m,y:yy},thickness:.6,color:rgb(.7,.7,.7)});yy-=11;
+  };
+  newPage();
+  order.forEach(({a,i})=>{
+   const note=wrap(a.note,font,8,noteW),cat=wrap(a.category,font,8,colX[4]-colX[3]-6),h=Math.max(note.length,cat.length)*10+6;
+   if(yy-h<m)newPage();
+   pg.drawText(String(i+1),{x:colX[0],y:yy,size:8,font:bold});
+   pg.drawText(safe(a.severity),{x:colX[1],y:yy,size:8,font:bold,color:col[a.severity]||rgb(0,0,0)});
+   pg.drawText(safe((sheetOf(a.page)?sheetOf(a.page)+' / ':'')+'p.'+a.page),{x:colX[2],y:yy,size:8,font});
+   cat.forEach((t,k)=>pg.drawText(t,{x:colX[3],y:yy-k*10,size:8,font}));
+   note.forEach((t,k)=>pg.drawText(t,{x:colX[4],y:yy-k*10,size:8,font}));
+   yy-=h;pg.drawLine({start:{x:m,y:yy+6},end:{x:LW-m,y:yy+6},thickness:.3,color:rgb(.85,.85,.85)});
+  });
+  logPages.forEach((p,k)=>p.drawText('Issue log page '+(k+1)+' of '+logPages.length+'  |  marked-up sheets follow  |  ARCH CODE ANALYZER',{x:m,y:18,size:7,font,color:rgb(.5,.5,.5)}));
   const bytes=await pdfDoc.save();
   downloadBlob(new Blob([bytes],{type:"application/pdf"}),(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_MARKED_UP.pdf");
-  $('phase9PlacementStatus').textContent="Marked-up PDF exported with "+phase9Annotations.length+" markup(s).";
- }catch(e){$('phase9PlacementStatus').textContent="Couldn't export the marked-up PDF: "+e.message;}
+  st.textContent="Combined PDF exported: "+logPages.length+" issue-log page(s) followed by all "+pages.length+" sheets with "+phase9Annotations.length+" markup(s).";
+ }catch(e){st.textContent="Couldn't export the marked-up PDF: "+e.message;}
 }
 
 // ───────────────────────── UPLOAD + TEXT EXTRACTION
@@ -2170,31 +2291,82 @@ async function handleDrawingUpload(event){
  }
 }
 
-// ───────────────────────── OPTIONAL AI BACKEND
-async function requestAiDrawingReview(){
- const endpoint=$('aiEndpoint').value.trim(),result=$('aiReviewResult');
- if(!endpoint){result.textContent="Enter the HTTPS URL of your secure AI backend first. Don't put an AI provider API key in this website.";return;}
- if(!/^https:\/\//i.test(endpoint)){result.textContent="For security, the backend address must begin with https://.";return;}
- if(!REVIEW.pages.length){result.textContent="Upload a PDF drawing set first.";return;}
- const payload={
-  task:"architectural_full_set_code_and_qaqc_review",
-  project:$('project').value.trim(),jurisdiction:$('jurisdiction').value,codeEdition:$('edition').value,constructionType:$('construction').value,
-  uploadedFileName:uploadedPdfName,pageCount:REVIEW.pages.length,
-  pages:REVIEW.pages.map(p=>({page:p.page,sheet:p.sheet,title:p.title,type:p.cls,text:p.text})),
-  drawingIndex:[...REVIEW.index.entries()].map(([s,v])=>({sheet:s,title:v.title})),
-  localFindings:openFindings().map(f=>({id:f.id,severity:f.sev,category:CATS[f.cat],check:f.check,sheet:f.sheet,page:f.page,issue:f.issue,reference:f.cite,excerpt:f.excerpt})),
-  instructions:$('aiInstructions').value,
-  outputRequirements:{findings:["category","severity","sheet","page","location_or_text_excerpt","issue","why_it_matters","suggested_action","confidence","code_section"],distinguishObservedFactsFromInferences:true,doNotInventSheetNumbersOrCodeRequirements:true,citeTraceableOfficialCodeSources:true,requireArchitectConfirmation:true}
- };
- result.textContent="Sending the set to your secure backend…";
- try{
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.message||"Backend returned HTTP "+response.status);
-  result.innerHTML="<strong>AI review response received.</strong><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>"+escapeHTML(JSON.stringify(data,null,2))+"</pre>";
- }catch(error){result.textContent="The AI review couldn't be completed: "+error.message+". Check that your backend is deployed, accepts this request, and allows this website in its CORS settings.";}
+// ───────────────────────── AI SHEET REVIEW (Claude through your own backend)
+let aiStop=false,aiNextId=5001;
+const AI_CAT={egress_life_safety:'EG',fire_rating:'EG',accessibility:'AC',structural:'SM',mep:'SM',plumbing_fixtures:'PL',cross_sheet_reference:'XR',keynote:'KN',schedule_tag:'SC',title_block:'TB',specification:'SPC',missing_information:'MI',drafting:'SP'};
+// Fits the image inside the vision model's high-resolution limits (long edge 2576 px, about 4784 visual tokens).
+function aiImageSize(w,h){
+ let s=Math.min(1,2576/Math.max(w,h));
+ const tok=(a,b)=>Math.ceil(a/28)*Math.ceil(b/28);
+ while(s>.05&&tok(Math.round(w*s),Math.round(h*s))>4784)s*=.97;
+ return {w:Math.max(28,Math.round(w*s)),h:Math.max(28,Math.round(h*s))};
 }
-
+async function aiRenderPage(n){
+ const page=await phase9PdfDocument.getPage(n),vp1=page.getViewport({scale:1});
+ const size=aiImageSize(vp1.width*4,vp1.height*4),vp=page.getViewport({scale:size.w/vp1.width});
+ const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+ const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+ await page.render({canvasContext:ctx,viewport:vp}).promise;
+ const url=c.toDataURL('image/jpeg',.85);c.width=c.height=0;
+ return {image:url.slice(url.indexOf(',')+1),width:vp.width|0,height:vp.height|0};
+}
+function aiSpecExcerpts(text){
+ if(!REVIEW.spec||!REVIEW.spec.sections.size)return '';
+ const seen=new Set();let out='';
+ specRefsOn(text).forEach(r=>{if(seen.has(r.num))return;seen.add(r.num);const sec=REVIEW.spec.sections.get(r.num);
+  if(sec&&out.length<24000)out+='SECTION '+r.num+' '+sec.title+'\n'+sec.text.slice(0,6000)+'\n\n';});
+ return out;
+}
+function aiPagesInScope(){
+ const scope=$('aiScope').value,all=REVIEW.pages.map(p=>p.page);
+ if(scope==='current')return [currentPage()];
+ if(scope==='flagged'){const s=new Set(openFindings().filter(f=>f.source!=='AI').map(f=>+f.page).filter(Boolean));return all.filter(n=>s.has(n));}
+ if(scope==='drawings')return REVIEW.pages.filter(p=>!/cover|index|specification|general notes/i.test(p.cls||'')).map(p=>p.page);
+ return all;
+}
+async function runAiReview(){
+ const endpoint=$('aiEndpoint').value.trim(),out=$('aiReviewResult'),run=$('aiRunBtn'),stop=$('aiStopBtn');
+ if(!/^https:\/\//i.test(endpoint)){out.textContent="Enter the https:// address of your deployed AI backend first. Never paste an API key into this website.";return;}
+ if(!phase9PdfDocument||!REVIEW.pages.length){out.textContent="Upload a PDF drawing set first.";return;}
+ const pages=aiPagesInScope();
+ if(!pages.length){out.textContent="No sheets match that choice.";return;}
+ if(pages.length>5&&!confirm('Send '+pages.length+' sheets for AI review? Each sheet is one billed request to your backend.'))return;
+ try{localStorage.setItem('archAiEndpoint',endpoint);}catch(e){}
+ aiStop=false;run.disabled=true;stop.disabled=false;
+ const setSheets=REVIEW.pages.map(p=>p.sheet).filter(Boolean),indexSheets=[...REVIEW.index.keys()];
+ const project={name:$('project').value.trim(),jurisdiction:$('jurisdiction').value,codeEdition:$('edition').value,constructionType:$('construction').value};
+ let added=0,clouds=0,done=0;const errors=[];
+ for(const n of pages){
+  if(aiStop)break;
+  const p=REVIEW.pages[n-1];
+  out.textContent='AI review: sheet '+(done+1)+' of '+pages.length+' ('+(p.sheet||'page '+n)+')… This can take a minute per sheet.';
+  try{
+   const img=await aiRenderPage(n);
+   const local=openFindings().filter(f=>+f.page===n).map(f=>f.sev+' | '+CATS[f.cat]+' | '+f.issue).slice(0,60);
+   const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    image:img.image,width:img.width,height:img.height,page:n,sheet:p.sheet||'',title:p.title||'',text:(p.text||'').slice(0,40000),
+    setSheets,indexSheets,localFindings:local,specExcerpts:aiSpecExcerpts(p.text||''),project})});
+   let data={};try{data=await res.json();}catch(e){}
+   if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+   (data.findings||[]).forEach(r=>{
+    const cat=AI_CAT[r.category]||'MI';
+    let box=null;
+    if(r.has_location&&r.box&&img.width){box=clampBox({x:r.box.x/img.width,y:r.box.y/img.height,w:r.box.w/img.width,h:r.box.h/img.height});if(!(box.w>0&&box.h>0))box=null;}
+    const f={id:aiNextId++,sev:['Critical','Major','Minor','Info'].includes(r.severity)?r.severity:'Minor',cat,check:'AI sheet review',page:n,sheet:p.sheet||'',
+     issue:String(r.issue||'').slice(0,300),detail:String(r.detail||'').slice(0,1200),cite:String(r.code_reference||''),excerpt:'',box,
+     conf:['High','Medium','Low'].includes(r.confidence)?r.confidence:'Medium',status:'open',markup:false,source:'AI'};
+    REVIEW.findings.push(f);added++;
+    if($('aiClouds').checked&&box&&findingToMarkup(f.id,true)){const a=phase9Annotations[phase9Annotations.length-1];a.source='AI';clouds++;}
+   });
+  }catch(e){errors.push((p.sheet||'page '+n)+': '+e.message);if(/401|403|CORS|Failed to fetch/i.test(e.message))break;}
+  done++;
+ }
+ run.disabled=false;stop.disabled=true;
+ REVIEW.findings.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]||(+a.page||0)-(+b.page||0));
+ renderReview();phase9RenderList();phase9DrawOverlay(currentPage());
+ out.innerHTML='<strong>AI review '+(aiStop?'stopped':'finished')+':</strong> '+done+' of '+pages.length+' sheet(s), '+added+' new finding(s), '+clouds+' revision cloud(s) placed. AI findings are marked "AI" in the register; check each one before issuing.'+
+  (errors.length?'<br><span style="color:var(--crit)">Problems: '+errors.map(escapeHTML).join('; ')+'. If every sheet failed, check the backend URL and that it allows this website (ALLOWED_ORIGINS).</span>':'');
+}
 
 // ───────────────────────── TITLE-BLOCK REDACTION (user-confirmed, page by page)
 let phase11Redactions = {};
@@ -2331,6 +2503,7 @@ initPlumbing();
 loadStandards();
 initReviewUi();
 loadProject();
+try{const ep=localStorage.getItem('archAiEndpoint');if(ep)$('aiEndpoint').value=ep;}catch(e){}
 renderFindings();
 </script>
 </body>
