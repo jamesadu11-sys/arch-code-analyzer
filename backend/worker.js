@@ -16,7 +16,7 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["category", "severity", "issue", "detail", "code_reference", "confidence", "has_location", "box"],
+        required: ["category", "severity", "issue", "detail", "code_reference", "confidence", "has_location", "anchor_text", "box"],
         properties: {
           category: { type: "string", enum: CATEGORIES },
           severity: { type: "string", enum: ["Critical", "Major", "Minor", "Info"] },
@@ -25,6 +25,7 @@ const SCHEMA = {
           code_reference: { type: "string", description: "Code section or spec section, or empty string if not certain." },
           confidence: { type: "string", enum: ["High", "Medium", "Low"] },
           has_location: { type: "boolean" },
+          anchor_text: { type: "string", description: "The exact text printed on the sheet at the problem spot (a tag, keynote number, callout, dimension or note), copied character for character from the sheet text provided. Empty string if the problem has no text there." },
           box: {
             type: "object",
             additionalProperties: false,
@@ -52,6 +53,7 @@ Rules:
 - Skip anything listed under "Already found by local checks".
 - Put a section in code_reference only when you are confident of the section number in the named code; otherwise leave it empty and describe the requirement in words.
 - For each finding with a location, give a tight pixel bounding box on the provided image around the evidence.
+- When the problem is at a piece of printed text, copy that text exactly into anchor_text (e.g. "5/A-501", "DOOR 104", "KEYNOTE 7"). The website uses it to place the markup precisely. Keep it short and unique on the sheet.
 - Severity: Critical = life-safety or a likely permit rejection; Major = code or coordination error that needs a drawing change; Minor = clarity or drafting; Info = worth confirming.`;
 
 function json(data, status, headers) {
