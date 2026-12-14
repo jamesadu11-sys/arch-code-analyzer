@@ -83,7 +83,7 @@ function buildPrompt(b) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+    const allowed = (env.ALLOWED_ORIGINS || "https://jamesadu11-sys.github.io").split(",").map(s => s.trim()).filter(Boolean);
     const cors = {
       "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : (allowed[0] || ""),
       "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -91,7 +91,9 @@ export default {
       "Vary": "Origin"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!env.ANTHROPIC_API_KEY, allowedOrigins: allowed }, 200, cors);
     if (request.method !== "POST") return json({ message: "Use POST." }, 405, cors);
+    if (!env.ANTHROPIC_API_KEY) return json({ message: "The ANTHROPIC_API_KEY secret is not set on the Worker." }, 500, cors);
     if (allowed.length && !allowed.includes(origin)) return json({ message: "This site is not allowed to use the backend." }, 403, cors);
 
     let b;

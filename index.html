@@ -2347,7 +2347,7 @@ async function runAiReview(){
     image:img.image,width:img.width,height:img.height,page:n,sheet:p.sheet||'',title:p.title||'',text:(p.text||'').slice(0,40000),
     setSheets,indexSheets,localFindings:local,specExcerpts:aiSpecExcerpts(p.text||''),project})});
    let data={};try{data=await res.json();}catch(e){}
-   if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+   if(!res.ok)throw new Error(data.message||data.error||('HTTP '+res.status));
    (data.findings||[]).forEach(r=>{
     const cat=AI_CAT[r.category]||'MI';
     let box=null;

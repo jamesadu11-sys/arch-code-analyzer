@@ -4,19 +4,33 @@ A Cloudflare Worker that the website calls for **AI sheet review**. The website 
 
 Your Anthropic API key is stored only as a Worker secret. It is never in the website or in GitHub.
 
-## Deploy (about 5 minutes)
+## Deploy from the Cloudflare website (no command line)
 
-1. Get an API key at https://platform.claude.com (API keys).
-2. In this folder:
-   ```
-   npm install
-   npx wrangler login
-   npx wrangler secret put ANTHROPIC_API_KEY
-   npx wrangler deploy
-   ```
-3. Copy the URL that `deploy` prints (e.g. `https://arch-code-analyzer-ai.<you>.workers.dev`) into **Set Review → AI sheet review → Backend URL** on the website.
+1. **Anthropic API key.** Sign in at https://platform.claude.com, add billing credit, then go to **API keys → Create key**. Copy the key (it starts with `sk-ant-`) and keep it private.
+2. **Cloudflare account.** Sign up free at https://dash.cloudflare.com.
+3. **Connect this repository.** In the Cloudflare dashboard open **Workers & Pages → Create → Import a repository**. Connect GitHub, choose `arch-code-analyzer`, and set:
+   - Project name: `arch-code-analyzer-ai` (must match `name` in `wrangler.toml`)
+   - **Root directory / path: `backend`**
+   - Leave the build and deploy commands at their defaults (`npx wrangler deploy`).
 
-`ALLOWED_ORIGINS` in `wrangler.toml` limits which sites can use the backend (and your API key). Add another origin there if you host the site somewhere else, or `http://localhost:8000` for local testing.
+   Select **Deploy**. Each later push to `main` redeploys it automatically.
+4. **Add the key as a secret.** Open the new Worker → **Settings → Variables and Secrets → Add**. Type: **Secret**, name `ANTHROPIC_API_KEY`, value: your key. Save (and deploy if asked).
+5. **Check it.** Open the Worker's URL (e.g. `https://arch-code-analyzer-ai.<your-subdomain>.workers.dev`) in a browser. You should see `"ok":true` and `"apiKeyConfigured":true`.
+6. **Connect the website.** On the site go to **Set Review → AI sheet review**, paste that URL into **Backend URL**, choose **Current sheet**, and run it on one sheet first.
+
+## Deploy from the command line (alternative)
+
+```
+cd backend
+npm install
+npx wrangler login
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler deploy
+```
+
+## Allowed websites
+
+Only `https://jamesadu11-sys.github.io` can call the backend, so others can't spend your API credit. To allow another address, set `ALLOWED_ORIGINS` in `wrangler.toml` (comma-separated), e.g. add `http://localhost:8000` for local testing.
 
 ## Settings (`wrangler.toml`)
 
