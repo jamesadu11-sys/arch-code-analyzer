@@ -1,0 +1,15 @@
+# Cloudflare Worker for the AI sheet review (the website itself is served by GitHub Pages).
+name = "arch-code-analyzer"
+main = "backend/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Comma-separated list of sites allowed to call this backend.
+ALLOWED_ORIGINS = "https://jamesadu11-sys.github.io"
+MODEL = "claude-opus-5-5"
+EFFORT = "high"
+# Secret (never commit it): npx wrangler secret put ANTHROPIC_API_KEY
+
+[observability]
+enabled = true
