@@ -84,6 +84,8 @@ function buildPrompt(b) {
 
 export default {
   async fetch(request, env) {
+    // Tolerate a key pasted with spaces, line breaks or quote marks around it.
+    const apiKey = String(env.ANTHROPIC_API_KEY || "").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
     const origin = request.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "https://jamesadu11-sys.github.io").split(",").map(s => s.trim()).filter(Boolean);
     const cors = {
@@ -93,9 +95,9 @@ export default {
       "Vary": "Origin"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!env.ANTHROPIC_API_KEY, allowedOrigins: allowed }, 200, cors);
+    if (request.method === "GET") return json({ ok: true, service: "ARCH CODE ANALYZER AI backend", apiKeyConfigured: !!apiKey, apiKeyLooksLikeAnApiKey: apiKey.startsWith("sk-ant-api"), apiKeyLength: apiKey.length, allowedOrigins: allowed }, 200, cors);
     if (request.method !== "POST") return json({ message: "Use POST." }, 405, cors);
-    if (!env.ANTHROPIC_API_KEY) return json({ message: "The ANTHROPIC_API_KEY secret is not set on the Worker." }, 500, cors);
+    if (!apiKey) return json({ message: "The ANTHROPIC_API_KEY secret is not set on the Worker." }, 500, cors);
     if (allowed.length && !allowed.includes(origin)) return json({ message: "This site is not allowed to use the backend." }, 403, cors);
 
     let b;
@@ -103,7 +105,7 @@ export default {
     if (typeof b.image !== "string" || !b.image || b.image.length > 7_000_000) return json({ message: "Missing or oversized sheet image." }, 400, cors);
     if (!(b.width > 0 && b.height > 0)) return json({ message: "Missing image width/height." }, 400, cors);
 
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const client = new Anthropic({ apiKey });
     try {
       const msg = await client.beta.messages.stream({
         model: env.MODEL || "claude-opus-5-5",
@@ -130,7 +132,7 @@ export default {
       return json({ findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage }, 200, cors);
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) return json({ message: "Rate limited by the Claude API. Wait a minute and retry." }, 429, cors);
-      if (e instanceof Anthropic.AuthenticationError) return json({ message: "The backend's Anthropic API key is missing or invalid." }, 502, cors);
+      if (e instanceof Anthropic.AuthenticationError) return json({ message: "Anthropic rejected the API key saved in Cloudflare (" + (e.message || "401") + "). Create a new key at platform.claude.com > API keys and save it again as the ANTHROPIC_API_KEY secret." + (apiKey.startsWith("sk-ant-api") ? "" : " The saved value does not start with sk-ant-api, so it is not an API key.") }, 502, cors);
       if (e instanceof Anthropic.APIError) return json({ message: `Claude API error ${e.status}: ${e.message}` }, 502, cors);
       return json({ message: "Backend error: " + (e?.message || String(e)) }, 500, cors);
     }
