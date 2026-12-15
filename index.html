@@ -2390,8 +2390,8 @@ async function runAiReview(){
    const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     image:img.image,width:img.width,height:img.height,page:n,sheet:p.sheet||'',title:p.title||'',text:(p.text||'').slice(0,40000),
     setSheets,indexSheets,localFindings:local,specExcerpts:aiSpecExcerpts(p.text||''),project})});
-   let data={};try{data=await res.json();}catch(e){}
-   if(!res.ok)throw new Error(data.message||data.error||('HTTP '+res.status));
+   let data={};try{data=JSON.parse((await res.text()).trim()||'{}');}catch(e){throw new Error('The connection to the backend was cut off before the review finished. Try again; if it keeps happening, set EFFORT to medium in Cloudflare.');}
+   if(!res.ok||data.failed)throw new Error(data.message||data.error||('HTTP '+res.status));
    (data.findings||[]).forEach(r=>{
     const cat=AI_CAT[r.category]||'MI';
     let box=null;

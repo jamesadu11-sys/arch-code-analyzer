@@ -83,7 +83,7 @@ function buildPrompt(b) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     // Tolerate a key pasted with spaces, line breaks or quote marks around it.
     const rawKey = String(env.ANTHROPIC_API_KEY || "");
     // If extra text was pasted with the key (e.g. "export ANTHROPIC_API_KEY=sk-ant-api..."), use just the key.
@@ -108,36 +108,51 @@ export default {
     if (typeof b.image !== "string" || !b.image || b.image.length > 7_000_000) return json({ message: "Missing or oversized sheet image." }, 400, cors);
     if (!(b.width > 0 && b.height > 0)) return json({ message: "Missing image width/height." }, 400, cors);
 
-    const client = new Anthropic({ apiKey });
-    try {
-      const msg = await client.beta.messages.stream({
-        model: env.MODEL || "claude-opus-5-5",
-        max_tokens: 32000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        thinking: { type: "adaptive" },
-        output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: SCHEMA } },
-        system: SYSTEM,
-        messages: [{
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b.image } },
-            { type: "text", text: buildPrompt(b) }
-          ]
-        }]
-      }).finalMessage();
-
-      if (msg.stop_reason === "refusal") return json({ findings: [], message: "The model declined to review this sheet." }, 200, cors);
-      if (msg.stop_reason === "max_tokens") return json({ message: "The review was cut off (output limit). Try again." }, 502, cors);
-      const text = msg.content.filter(c => c.type === "text").map(c => c.text).join("");
-      let data;
-      try { data = JSON.parse(text); } catch { return json({ message: "The model returned an unreadable result." }, 502, cors); }
-      return json({ findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage }, 200, cors);
-    } catch (e) {
-      if (e instanceof Anthropic.RateLimitError) return json({ message: "Rate limited by the Claude API. Wait a minute and retry." }, 429, cors);
-      if (e instanceof Anthropic.AuthenticationError) return json({ message: "Anthropic rejected the API key saved in Cloudflare (401). Create a new key at platform.claude.com > API keys, copy it with the copy button, and save it again as the ANTHROPIC_API_KEY secret." + (/^sk-ant-[a-z]+\d*-/.test(apiKey) ? " The key has the right format, so it was probably copied incompletely or has been deleted." : " The saved value does not start with sk-ant-, so it is not an Anthropic API key.") }, 502, cors);
-      if (e instanceof Anthropic.APIError) return json({ message: `Claude API error ${e.status}: ${e.message}` }, 502, cors);
-      return json({ message: "Backend error: " + (e?.message || String(e)) }, 500, cors);
-    }
+    // The review can take a minute or more. Reply at once with a streamed body and send a space every
+    // few seconds so phone browsers keep the connection open, then write the JSON result at the end.
+    const { readable, writable } = new TransformStream();
+    const writer = writable.getWriter(), enc = new TextEncoder();
+    const beat = setInterval(() => { writer.write(enc.encode(" ")).catch(() => {}); }, 5000);
+    const work = (async () => {
+      const out = await review(new Anthropic({ apiKey }), env, b, apiKey);
+      clearInterval(beat);
+      try { await writer.write(enc.encode(JSON.stringify(out))); await writer.close(); } catch {}
+    })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(work);
+    return new Response(readable, { status: 200, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
 };
+
+// One review request. Errors come back as { failed: true, message } because the HTTP status is already sent.
+async function review(client, env, b, apiKey) {
+  try {
+    // Non-streaming call: one small JSON reply keeps the Worker's CPU use low (free plan limit).
+    const msg = await client.beta.messages.create({
+      model: env.MODEL || "claude-opus-5-5",
+      max_tokens: 20000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      thinking: { type: "adaptive" },
+      output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: SCHEMA } },
+      system: SYSTEM,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b.image } },
+          { type: "text", text: buildPrompt(b) }
+        ]
+      }]
+    });
+    if (msg.stop_reason === "refusal") return { findings: [], message: "The model declined to review this sheet." };
+    if (msg.stop_reason === "max_tokens") return { failed: true, message: "The review was cut off (output limit). Try again, or set EFFORT to medium in Cloudflare." };
+    const text = msg.content.filter(c => c.type === "text").map(c => c.text).join("");
+    let data;
+    try { data = JSON.parse(text); } catch { return { failed: true, message: "The model returned an unreadable result. Try again." }; }
+    return { findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage };
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) return { failed: true, message: "Rate limited by the Claude API. Wait a minute and retry." };
+    if (e instanceof Anthropic.AuthenticationError) return { failed: true, message: "Anthropic rejected the API key saved in Cloudflare (401). Create a new key at platform.claude.com > API keys, copy it with the copy button, and save it again as the ANTHROPIC_API_KEY secret." + (/^sk-ant-[a-z]+\d*-/.test(apiKey) ? " The key has the right format, so it was probably copied incompletely or has been deleted." : " The saved value does not start with sk-ant-, so it is not an Anthropic API key.") };
+    if (e instanceof Anthropic.APIError) return { failed: true, message: `Claude API error ${e.status}: ${e.message}` };
+    return { failed: true, message: "Backend error: " + (e?.message || String(e)) };
+  }
+}
