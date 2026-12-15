@@ -2379,7 +2379,7 @@ async function runAiReview(){
  aiStop=false;run.disabled=true;stop.disabled=false;
  const setSheets=REVIEW.pages.map(p=>p.sheet).filter(Boolean),indexSheets=[...REVIEW.index.keys()];
  const project={name:$('project').value.trim(),jurisdiction:$('jurisdiction').value,codeEdition:$('edition').value,constructionType:$('construction').value};
- let added=0,clouds=0,done=0;const errors=[];
+ let added=0,clouds=0,done=0,ok=0;const errors=[];
  for(const n of pages){
   if(aiStop)break;
   const p=REVIEW.pages[n-1];
@@ -2403,13 +2403,14 @@ async function runAiReview(){
     REVIEW.findings.push(f);added++;
     if($('aiClouds').checked&&box&&findingToMarkup(f.id,true)){const a=phase9Annotations[phase9Annotations.length-1];a.source='AI';clouds++;}
    });
+   ok++;
   }catch(e){errors.push((p.sheet||'page '+n)+': '+e.message);if(/401|403|CORS|Failed to fetch/i.test(e.message))break;}
   done++;
  }
  run.disabled=false;stop.disabled=true;
  REVIEW.findings.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]||(+a.page||0)-(+b.page||0));
  renderReview();phase9RenderList();phase9DrawOverlay(currentPage());
- out.innerHTML='<strong>AI review '+(aiStop?'stopped':'finished')+':</strong> '+done+' of '+pages.length+' sheet(s), '+added+' new finding(s), '+clouds+' revision cloud(s) placed. AI findings are marked "AI" in the register; check each one before issuing.'+
+ out.innerHTML='<strong>AI review '+(aiStop?'stopped':'finished')+':</strong> '+ok+' of '+pages.length+' sheet(s) reviewed'+(done-ok?' ('+(done-ok)+' failed)':'')+', '+added+' new finding(s), '+clouds+' revision cloud(s) placed. AI findings are marked "AI" in the register; check each one before issuing.'+
   (errors.length?'<br><span style="color:var(--crit)">Problems: '+errors.map(escapeHTML).join('; ')+'. If every sheet failed, check the backend URL and that it allows this website (ALLOWED_ORIGINS).</span>':'');
 }
 
