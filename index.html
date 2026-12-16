@@ -1230,7 +1230,29 @@ function saveDetail(){
 function escapeHTML(value){
  return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function downloadBlob(blob,name){
+function isTouchDevice(){return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform||''));}
+// On phones a plain download opens the file on top of the site (and can't be saved). Use the Share
+// sheet instead ("Save to Files"). Share needs a fresh tap, so if the browser refuses, show a button.
+async function downloadBlob(blob,name){
+ if(isTouchDevice()&&window.File&&navigator.canShare){
+  const file=new File([blob],name,{type:blob.type||'application/octet-stream'});
+  if(navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file],title:name});return;}
+   catch(e){if(e&&e.name==='AbortError')return;showSaveBar(file);return;}
+  }
+ }
+ plainDownload(blob,name);
+}
+function showSaveBar(file){
+ let bar=$('saveBar');
+ if(!bar){bar=document.createElement('div');bar.id='saveBar';bar.setAttribute('role','dialog');
+  bar.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:100;background:#1c2b47;border:1px solid #34486a;border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#e7edf6;font-size:15px';
+  document.body.appendChild(bar);}
+ bar.innerHTML='<div style="margin-bottom:10px"><strong>'+escapeHTML(file.name)+'</strong> is ready.</div><button type="button" id="saveBarShare" style="margin:0 8px 0 0">Save or share</button><button type="button" class="ghost" id="saveBarClose" style="margin:0">Close</button><div class="field-help" style="margin-top:8px">Tap Save or share, then choose <strong>Save to Files</strong>.</div>';
+ $('saveBarShare').onclick=async()=>{try{await navigator.share({files:[file],title:file.name});bar.remove();}catch(e){if(e&&e.name!=='AbortError'){bar.remove();plainDownload(file,file.name);}}};
+ $('saveBarClose').onclick=()=>bar.remove();
+}
+function plainDownload(blob,name){
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -1943,6 +1965,7 @@ function renderReview(){
 }
 function filterBy(sev,cat){$('fSev').value=sev;$('fCat').value=cat;renderFindings();$('findingsList').scrollIntoView({behavior:'smooth',block:'start'});}
 function renderFindings(){
+ sessionSaveSoon();
  const holder=$('findingsList');
  if(!REVIEW.ran){holder.innerHTML='<div class="empty">No findings yet. Upload a drawing set to start the review.</div>';return;}
  const sev=$('fSev').value,cat=$('fCat').value,q=$('fSearch').value.trim().toLowerCase(),showDis=$('fDismissed').checked;
@@ -2164,13 +2187,14 @@ function phase9DrawOverlay(pageNum){
  (phase11Redactions[pageNum]||[]).forEach(r=>{ctx.fillStyle="#000";ctx.fillRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);ctx.strokeStyle="#ffcc00";ctx.lineWidth=3;ctx.strokeRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);});
 }
 function phase9RenderList(){
+ sessionSaveSoon();
  const el=$('phase9MarkupList');if(!phase9Annotations.length){el.textContent="No PDF markups placed yet.";return;}
  el.innerHTML=phase9Annotations.map((a,i)=>'<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="finding-top"><strong style="color:var(--text)">'+(i+1)+'. Page '+a.page+'</strong><span>· '+escapeHTML(a.category)+'</span><span>· '+(a.box?'Revision cloud':'Tag')+'</span>'+(a.source==='AI'?'<span>· AI</span>':'')+'</div>'+
   '<div class="input-grid" style="grid-template-columns:140px 1fr;margin-top:6px"><select onchange="phase9EditMarkup('+i+',\'severity\',this.value)">'+['Critical','Major','Minor','Info'].map(v=>'<option'+(v===a.severity?' selected':'')+'>'+v+'</option>').join('')+'</select>'+
   '<textarea style="min-height:44px" onchange="phase9EditMarkup('+i+',\'note\',this.value)">'+escapeHTML(a.note)+'</textarea></div>'+
   '<div class="finding-actions"><button class="secondary small" onclick="phase9GoToMarkup('+i+')">View on PDF</button><button class="secondary small" onclick="phase9MoveMarkup('+i+')">Move / redraw</button><button class="ghost small" onclick="phase9DeleteMarkup('+i+')">Delete</button></div></div>').join("");
 }
-function phase9EditMarkup(i,field,value){const a=phase9Annotations[i];if(!a)return;a[field]=value;if(field==='severity')phase9DrawOverlay(currentPage());}
+function phase9EditMarkup(i,field,value){const a=phase9Annotations[i];if(!a)return;a[field]=value;sessionSaveSoon();if(field==='severity')phase9DrawOverlay(currentPage());}
 function phase9GoToMarkup(i){viewerFocus=null;viewerGo(phase9Annotations[i].page,true);}
 function phase9DeleteMarkup(i){const a=phase9Annotations[i];if(a&&a.findingId){const f=findingById(a.findingId);if(f)f.markup=false;}phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();renderFindings();}
 async function phase9ExportAnnotatedPdf(){
@@ -2179,7 +2203,7 @@ async function phase9ExportAnnotatedPdf(){
  if(!window.PDFLib){st.textContent="The PDF export library didn't load. Check your internet connection and refresh.";return;}
  try{
   st.textContent="Building the combined marked-up PDF…";
-  const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes,{ignoreEncryption:true});
+  const {PDFDocument,StandardFonts,rgb}=PDFLib,pdfDoc=await PDFDocument.load(phase9PdfBytes instanceof Blob?await phase9PdfBytes.arrayBuffer():phase9PdfBytes,{ignoreEncryption:true});
   const font=await pdfDoc.embedFont(StandardFonts.Helvetica),bold=await pdfDoc.embedFont(StandardFonts.HelveticaBold),pages=pdfDoc.getPages();
   const col={Critical:rgb(.86,.15,.15),Major:rgb(.92,.35,.05),Minor:rgb(.75,.52,.02),Info:rgb(.15,.39,.92)};
   const safe=t=>String(t??'').replace(/[^\x20-\x7E]/g,ch=>({'–':'-','—':'-','‘':"'",'’':"'",'“':'"','”':'"','≥':'>=','≤':'<=','×':'x','§':'Sec.','½':'1/2','¼':'1/4','¾':'3/4','…':'...','·':'-','→':'->','✓':'v'}[ch]||' '));
@@ -2278,9 +2302,12 @@ async function extractPage(pdf,pageNo){
 function setProgress(f){const p=$('pdfProgress');p.style.display=f===null?'none':'block';p.firstElementChild.style.width=Math.round((f||0)*100)+'%';}
 async function handleDrawingUpload(event){
  const file=event.target.files&&event.target.files[0];
- if(!file)return;
+ if(file)await loadDrawingFile(file,null);
+}
+async function loadDrawingFile(file,restore){
+ sessionReady=false;clearTimeout(sessionTimer);
  const status=$('pdfStatus'),phase11Status=$('phase11Status');
- if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){status.textContent="Choose a PDF file.";return;}
+ if(!restore&&file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){status.textContent="Choose a PDF file.";return;}
  uploadedPdfName=file.name;REVIEW.pages=[];REVIEW.findings=[];REVIEW.ran=false;REVIEW.index=new Map();REVIEW.indexPages=[];viewerFocus=null;
  phase11Redactions={};phase11RedactionMode=false;phase11DragStart=null;
  phase9PdfDocument=null;phase9PdfBytes=null;phase11LoadedFileKey="";phase11PdfLoadPromise=null;
@@ -2288,9 +2315,11 @@ async function handleDrawingUpload(event){
  phase11Status.textContent="Preparing PDF workspace…";status.textContent="Opening PDF…";setProgress(0);
  try{
   if(!window.pdfjsLib)throw new Error("The PDF reader library didn't load. Check your internet connection, then refresh.");
-  const bytes=await withTimeout(file.arrayBuffer(),30000,"Reading the selected file");
-  const pdf=await withTimeout(pdfjsLib.getDocument({data:bytes.slice(0)}).promise,60000,"Opening the PDF");
-  phase9PdfBytes=bytes.slice(0);phase9PdfDocument=pdf;phase11LoadedFileKey=phase11FileKey(file);
+  // Keep only the File (stored on disk by the browser), not extra in-memory copies: large sets on
+  // phones otherwise run out of memory and Safari reloads the page.
+  const pdf=await withTimeout(pdfjsLib.getDocument({data:new Uint8Array(await withTimeout(file.arrayBuffer(),30000,"Reading the selected file"))}).promise,60000,"Opening the PDF");
+  phase9PdfBytes=file;phase9PdfDocument=pdf;phase11LoadedFileKey=phase11FileKey(file);
+  if(!restore)sessionSavePdf(file);
   $('phase9PageNumber').value=1;
   $('viewerSheet').innerHTML=Array.from({length:pdf.numPages},(_,i)=>'<option value="'+(i+1)+'">Page '+(i+1)+'</option>').join('');
   try{await phase9RenderPage();}catch(e){console.warn("Initial render issue",e);}
@@ -2304,6 +2333,7 @@ async function handleDrawingUpload(event){
   status.textContent="Running full-set review…";
   prepPages(REVIEW.pages);
   runReview();
+  if(restore){sessionApply(restore);sessionReady=true;sessionSaveSoon();}
   setProgress(null);
   const empty=REVIEW.pages.filter(p=>!p.text.trim()).length;
   status.innerHTML='<strong>'+escapeHTML(file.name)+'</strong> · '+pdf.numPages+' page(s) read · '+REVIEW.findings.length+' findings'+(empty?' · <span class="status-warn">'+empty+' page(s) have no searchable text (OCR needed)</span>':'');
@@ -2318,6 +2348,55 @@ async function handleDrawingUpload(event){
   status.textContent="Processing stopped: "+(err.message||String(err))+". Refresh and upload again. If it happens again, re-save or optimize the PDF.";
  }
 }
+
+// ───────────────────────── SESSION (saved on this device so a reload or crash doesn't lose work)
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('arch-code-analyzer',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbDo(mode,fn){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction('s',mode),st=t.objectStore('s');let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>{db.close();res(out);};t.onerror=t.onabort=()=>{db.close();rej(t.error);};});}
+const idbSet=(k,v)=>idbDo('readwrite',st=>st.put(v,k)),idbGet=k=>idbDo('readonly',st=>st.get(k)),idbDel=k=>idbDo('readwrite',st=>st.delete(k));
+let sessionTimer=null,sessionReady=false;
+async function sessionSavePdf(file){
+ try{await idbSet('pdf',file);await idbSet('state',null);sessionReady=true;sessionSaveSoon();}
+ catch(e){try{await idbSet('pdf',new Blob([await file.arrayBuffer()],{type:'application/pdf'}));sessionReady=true;sessionSaveSoon();}catch(e2){console.warn('Session not saved',e2);}}
+}
+function sessionSaveSoon(){
+ if(!sessionReady||!window.indexedDB)return;
+ clearTimeout(sessionTimer);
+ sessionTimer=setTimeout(()=>{
+  const state={name:uploadedPdfName,savedAt:Date.now(),page:phase9PdfDocument?currentPage():1,annotations:phase9Annotations,
+   ai:REVIEW.findings.filter(f=>f.source==='AI'),status:REVIEW.findings.filter(f=>f.source!=='AI'&&f.status!=='open').map(f=>[f.id,f.status])};
+  idbSet('state',state).catch(e=>console.warn('Session not saved',e));
+ },700);
+}
+function sessionApply(st){
+ const map=new Map((st.status||[]).map(x=>[x[0],x[1]]));
+ REVIEW.findings.forEach(f=>{if(map.has(f.id))f.status=map.get(f.id);});
+ (st.ai||[]).forEach(f=>REVIEW.findings.push(f));
+ aiNextId=Math.max(aiNextId,...(st.ai||[]).map(f=>f.id+1));
+ phase9Annotations=st.annotations||[];
+ phase9Annotations.forEach(a=>{if(a.findingId){const f=findingById(a.findingId);if(f)f.markup=true;}});
+ REVIEW.findings.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]||(+a.page||0)-(+b.page||0));
+ renderReview();phase9RenderList();
+ if(st.page)viewerGo(st.page,false);
+}
+async function sessionOffer(){
+ if(!window.indexedDB)return;
+ let st=null,has=false;
+ try{st=await idbGet('state');has=!!(await idbGet('pdf'));}catch(e){return;}
+ if(!has||REVIEW.pages.length)return;
+ const n=st&&st.annotations?st.annotations.length:0,name=(st&&st.name)||'your last PDF';
+ const el=$('pdfStatus');
+ el.innerHTML='<strong>Your last session is saved on this device:</strong> '+escapeHTML(name)+(n?' with '+n+' markup(s)':'')+(st&&st.savedAt?' ('+new Date(st.savedAt).toLocaleString()+')':'')+'.<div class="action-row" style="margin-top:8px"><button type="button" onclick="sessionRestore()">Restore it</button><button type="button" class="ghost" onclick="sessionDiscard()">Start fresh</button></div>';
+}
+async function sessionRestore(){
+ try{
+  const blob=await idbGet('pdf'),st=(await idbGet('state'))||{};
+  if(!blob){$('pdfStatus').textContent='The saved session could not be found. Upload the PDF again.';return;}
+  const file=blob instanceof File?blob:new File([blob],st.name||'drawing-set.pdf',{type:'application/pdf'});
+  show('review');
+  await loadDrawingFile(file,st);
+ }catch(e){$('pdfStatus').textContent='Could not restore the saved session: '+(e.message||e)+'. Upload the PDF again.';}
+}
+async function sessionDiscard(){try{await idbDel('pdf');await idbDel('state');}catch(e){}sessionReady=false;$('pdfStatus').textContent='No drawing set uploaded yet.';}
 
 // ───────────────────────── AI SHEET REVIEW (Claude through your own backend)
 let aiStop=false,aiNextId=5001;
@@ -2426,17 +2505,15 @@ function phase11FileKey(file){
 async function phase11EnsurePdfReady(){
  const input=document.getElementById("drawingPdf");
  const file=input&&input.files&&input.files[0];
- if(!file) throw new Error("Choose your PDF in the Upload architectural PDF field first.");
+ if(!file){if(phase9PdfDocument)return phase9PdfDocument;throw new Error("Choose your PDF in the Upload architectural PDF field first.");}
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")) throw new Error("The selected file is not a PDF.");
  const key=phase11FileKey(file);
  if(phase11PdfLoadPromise) await phase11PdfLoadPromise;
  if(phase9PdfDocument && phase9PdfBytes && phase11LoadedFileKey===key) return phase9PdfDocument;
  if(!window.pdfjsLib) throw new Error("The PDF reader library did not load. Refresh the website and try again.");
  phase11PdfLoadPromise=(async()=>{
-  const buffer=await file.arrayBuffer();
-  const bytes=buffer.slice(0);
-  const doc=await pdfjsLib.getDocument({data:buffer.slice(0)}).promise;
-  phase9PdfBytes=bytes;
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  phase9PdfBytes=file;
   phase9PdfDocument=doc;
   phase11LoadedFileKey=key;
   uploadedPdfName=file.name;
@@ -2549,6 +2626,7 @@ initPlumbing();
 loadStandards();
 initReviewUi();
 loadProject();
+sessionOffer();
 try{$('aiEndpoint').value=localStorage.getItem('archAiEndpoint')||'https://arch-code-analyzer.jamesadu11.workers.dev';}catch(e){$('aiEndpoint').value='https://arch-code-analyzer.jamesadu11.workers.dev';}
 renderFindings();
 </script>
