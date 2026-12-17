@@ -162,6 +162,7 @@ details.collapse>.inner{padding:0 20px 20px}
 #phase9CanvasStage,.finding,#summaryPanel,#findingsList,.panel{scroll-margin-top:112px}
 
 /* Diagrams (occupancy) */
+.ls-sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;overflow:hidden}.ls-sheet svg{display:block;width:100%;height:auto}
 .diagram-shell{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px}
 .diagram-room{position:relative;width:100%;max-width:700px;aspect-ratio:1.35 / 1;margin:8px auto 0;overflow:hidden;background:var(--bg);border:1px solid #475569;border-radius:8px}
 .diagram-room-title{position:absolute;z-index:2;top:5%;left:0;width:100%;text-align:center;color:#93c5fd;font-size:clamp(14px,2.5vw,20px);font-weight:bold;overflow-wrap:anywhere}
@@ -545,30 +546,20 @@ adopted code. This worksheet does not determine compliance.
  <div><label for="doorWall">Door located on</label><select id="doorWall"><option value="bottom">Bottom wall</option><option value="top">Top wall</option><option value="left">Left wall</option><option value="right">Right wall</option></select></div>
  <div><label for="doorPosition">Door position along wall (%)</label><input type="number" id="doorPosition" min="10" max="90" step="1" value="75"></div>
  <div><label for="doorSwing">Door swing</label><select id="doorSwing"><option value="in">In-swing (schematic)</option><option value="out">Out-swing (schematic)</option></select></div>
+ <div><label for="dgOcc">Occupancy group</label><select id="dgOcc"></select></div>
+ <div><label for="dgSpr">Sprinklered</label><select id="dgSpr"><option value="no">No</option><option value="yes">Yes (NFPA 13/13R)</option></select></div>
+ <div><label for="dgFactor">Exit width factor (in/person)</label><input type="number" id="dgFactor" min="0.1" step="0.05" value="0.2"></div>
  <div><label for="travelDistance">Measured travel path (feet)</label><input type="number" id="travelDistance" min="0" step="0.1" placeholder="Enter measured path"></div>
 </div>
 <button type="button" onclick="calculateOccupancy()">Calculate Occupant Load & Update Diagram</button>
 <div class="result" id="occupancyResult" aria-live="polite">Your calculation will appear here.</div>
 </div>
 <div class="panel">
-<h2>Occupancy Analysis Diagram</h2>
-<p class="muted">Illustrative room layout showing occupant distribution and a conceptual exit access route. This is not a scaled architectural plan.</p>
-<div class="diagram-shell">
- <div class="diagram-room" id="architecturalOccupancyPlan">
-  <div class="diagram-room-title" id="diagramName">ROOM A</div>
-  <svg class="diagram-plan-svg" id="planSvg" viewBox="0 0 100 100" role="img" aria-label="Illustrative room plan with dimensions, door and conceptual egress route">
-   <rect class="wall" x="14" y="20" width="72" height="60" />
-   <path class="route" d="M50 49 L50 80 L86 80" />
-   <text x="50" y="13" text-anchor="middle">30'-0&quot;</text>
-   <text x="7" y="51" text-anchor="middle" transform="rotate(-90 7 51)">20'-0&quot;</text>
-   <text class="route-label" x="16" y="91">EGRESS ROUTE</text>
-   <text class="exit-label" x="75" y="95">EXIT</text>
-  </svg>
-  <div class="diagram-people" id="occupantIcons" aria-label="Occupant symbols"></div>
- </div>
- <div class="diagram-count" id="diagramOccupantCount">OCCUPANTS: 0</div>
- <p class="muted diagram-note">Update the room name and occupant load above, then calculate to refresh this diagram. Confirm actual room geometry, door location, door swing, exit access and travel path against the project drawings.</p>
-</div>
+<h2>Life Safety Diagram</h2>
+<p class="muted">Drawn to scale from the room dimensions above, in the style of a life safety plan: path of egress travel from the most remote point to the exit, exit capacity and the code check. It updates as you change any value.</p>
+<div class="ls-sheet"><svg id="planSvg" role="img" aria-label="Life safety diagram of the room"></svg></div>
+<div class="action-row" style="margin-top:10px"><button type="button" class="secondary" onclick="downloadLifeSafety()">Download diagram (PNG)</button></div>
+<div id="lsTable" class="result" style="margin-top:10px"></div>
 </div>
 <div class="panel">
 <h2>Multiple Room Occupant Load Schedule</h2>
@@ -937,15 +928,7 @@ function calculateOccupancy(){
   return;
  }
  const raw=area/factor, people=Math.ceil(raw), displayCount=Math.min(people,40);
- document.getElementById('diagramName').textContent=room.toUpperCase();
- document.getElementById('diagramOccupantCount').textContent='OCCUPANTS: '+people;
- const icons=document.getElementById('occupantIcons');
- icons.innerHTML=Array.from({length:displayCount},()=>'<span aria-hidden="true">●</span>').join('');
- if(people>displayCount){
-  const note=document.createElement('span'); note.textContent='+'+(people-displayCount)+' more';
-  note.style.gridColumn='1 / -1'; note.style.fontSize='13px'; icons.appendChild(note);
- }
- drawOccupancyPlan({width,depth,wall,door,position,side:document.getElementById('doorWall').value,swing:document.getElementById('doorSwing').value,travel});
+ drawOccupancyPlan({people,area,name:room,width,depth,wall,door,position,side:document.getElementById('doorWall').value,swing:document.getElementById('doorSwing').value,travel});
  const safeRoom=escapeHTML(room);
  result.innerHTML='<strong>Calculated occupant load: '+people+' persons</strong>'+
   '<br>Room: '+safeRoom+'<br>Area: '+area.toLocaleString()+' SF'+
@@ -959,61 +942,107 @@ function calculateOccupancy(){
   ', '+document.getElementById('doorSwing').selectedOptions[0].text+
   '<br>Door position: '+position+'% along selected wall'+
   (travel===null?'':'<br>Measured travel path entered: '+travel+' ft')+
-  '<br><small>Occupant dots are illustrative, capped at 40. Verify the occupant load factor, room dimensions, door clear width, swing, route and all code requirements against project documents and adopted code.</small>';
+  '<br><small>Verify the occupant load factor, room dimensions, door clear width, swing, route and all code requirements against project documents and adopted code.</small>';
 }
 
+// Life safety diagram: the room drawn to scale with the critical path of egress travel, exit capacity and code check.
+const SINGLE_EXIT_MAX={A:49,B:49,E:49,'F-1':49,'F-2':49,M:49,U:49,'H-1':3,'H-2':3,'H-3':3,'H-4':10,'H-5':10,'I-1':10,'I-2':10,'I-3':10,'I-4':10,R:10,'S-1':29,'S-2':29};
+function lsInputs(){
+ const n=id=>Number(document.getElementById(id).value),v=id=>document.getElementById(id).value;
+ const area=n('roomArea'),factor=n('factor'),people=area>0&&factor>0?Math.ceil(area/factor):0,tt=v('travelDistance');
+ return {people,area,name:v('roomName').trim()||'ROOM A',width:n('roomWidth'),depth:n('roomDepth'),wall:n('wallThickness'),door:n('doorWidth'),position:n('doorPosition'),side:v('doorWall'),swing:v('doorSwing'),travel:tt===''?null:Number(tt)};
+}
 function drawOccupancyPlan(v){
- const svg=document.getElementById('planSvg');
- const x=18,y=22,w=64,h=55;
- const side=v.side, p=v.position/100;
- const gap=Math.min(18,Math.max(5,(side==='top'||side==='bottom'?v.door/Math.max(v.width,1)*w:v.door/Math.max(v.depth,1)*h)));
- let cx,cy,wallPath,leaf,arc,route;
- const swingSign=v.swing==='in'?1:-1;
- if(side==='bottom'){
-  cx=x+w*p; cy=y+h; const a=cx-gap/2,b=cx+gap/2;
-  wallPath=`M${x} ${y} H${x+w} V${cy} M${x} ${y} V${cy} H${a} M${b} ${cy} H${x+w}`;
-  leaf=`M${a} ${cy} L${a} ${cy-swingSign*gap}`;
-  arc=`M${a} ${cy-swingSign*gap} A${gap} ${gap} 0 0 ${swingSign>0?1:0} ${b} ${cy}`;
-  route=`M50 49 L50 ${cy-3} L${cx} ${cy-3}`;
- }else if(side==='top'){
-  cx=x+w*p; cy=y; const a=cx-gap/2,b=cx+gap/2;
-  wallPath=`M${x} ${y} H${a} M${b} ${y} H${x+w} V${y+h} H${x} Z`;
-  leaf=`M${a} ${cy} L${a} ${cy+swingSign*gap}`;
-  arc=`M${a} ${cy+swingSign*gap} A${gap} ${gap} 0 0 ${swingSign>0?0:1} ${b} ${cy}`;
-  route=`M50 49 L50 ${cy+3} L${cx} ${cy+3}`;
- }else if(side==='left'){
-  cx=x; cy=y+h*p; const a=cy-gap/2,b=cy+gap/2;
-  wallPath=`M${x} ${y} H${x+w} V${y+h} H${x} V${b} M${x} ${a} V${y}`;
-  leaf=`M${cx} ${a} L${cx+swingSign*gap} ${a}`;
-  arc=`M${cx+swingSign*gap} ${a} A${gap} ${gap} 0 0 ${swingSign>0?1:0} ${cx} ${b}`;
-  route=`M50 49 L${x+3} 49 L${x+3} ${cy}`;
- }else{
-  cx=x+w; cy=y+h*p; const a=cy-gap/2,b=cy+gap/2;
-  wallPath=`M${x} ${y} H${x+w} V${a} M${x+w} ${b} V${y+h} H${x} Z`;
-  leaf=`M${cx} ${a} L${cx-swingSign*gap} ${a}`;
-  arc=`M${cx-swingSign*gap} ${a} A${gap} ${gap} 0 0 ${swingSign>0?0:1} ${cx} ${b}`;
-  route=`M50 49 L${x+w-3} 49 L${x+w-3} ${cy}`;
- }
- const widthLabel=`${v.width.toFixed(1)}'`;
- const depthLabel=`${v.depth.toFixed(1)}'`;
- const wallStroke=Math.max(1,Math.min(4,v.wall/3));
- svg.innerHTML=`<path class="wall" d="${wallPath}" fill="none" style="stroke-width:${wallStroke}"/>
- <path class="door" d="${leaf} ${arc}"/>
- <path class="route" d="${route}"/>
- <path class="dim" d="M${x} 14 V18 M${x+w} 14 V18 M${x} 16 H${x+w}"/>
- <text x="50" y="12" text-anchor="middle">${widthLabel}</text>
- <path class="dim" d="M10 ${y} H14 M10 ${y+h} H14 M12 ${y} V${y+h}"/>
- <text x="7" y="51" text-anchor="middle" transform="rotate(-90 7 51)">${depthLabel}</text>
- <text class="route-label" x="18" y="91">CONCEPTUAL EGRESS PATH</text>
- <text class="exit-label" x="${side==='left'?18:side==='right'?73:cx-7}" y="${side==='top'?19:side==='bottom'?91:cy-3}">EXIT</text>`;
+ const svg=document.getElementById('planSvg');if(!svg)return;
+ v=Object.assign(lsInputs(),v||{});
+ const W=v.width>0?v.width:30,D=v.depth>0?v.depth:20,occ=$('dgOcc').value||'B',spr=$('dgSpr').value==='yes',fac=+$('dgFactor').value||0.2;
+ const RED='#d61f2c',INK='#1b1f24',GREY='#8a9099';
+ const ML=120,MT=170,MR=330,MB=250,VW=1000,s=Math.min((VW-ML-MR)/W,460/D),VH=MT+D*s+MB;
+ const X=f=>ML+f*s,Y=f=>MT+f*s,t=Math.max(4,(v.wall>0?v.wall:8)/12*s),f1=n=>Math.round(n);
+ const side=v.side||'bottom',pp=Math.min(.9,Math.max(.1,(v.position||75)/100)),dw=Math.max(1.5,(v.door||36)/12);
+ // door centre (room feet) and inward normal
+ const dc=side==='bottom'?[pp*W,D]:side==='top'?[pp*W,0]:side==='left'?[0,pp*D]:[W,pp*D];
+ const horiz=side==='bottom'||side==='top';
+ // most remote point: the corner farthest along the path, 2 ft in from the walls
+ const inset=2,corners=[[inset,inset],[W-inset,inset],[inset,D-inset],[W-inset,D-inset]];
+ const man=c=>Math.abs(c[0]-dc[0])+Math.abs(c[1]-dc[1]);
+ const st=corners.reduce((a,c)=>man(c)>man(a)?c:a);
+ const turn=horiz?[dc[0],st[1]]:[st[0],dc[1]];
+ const pts=[st,turn,dc].filter((q,i,arr)=>i===0||Math.hypot(q[0]-arr[i-1][0],q[1]-arr[i-1][1])>0.01);
+ const segs=pts.slice(1).map((q,i)=>Math.hypot(q[0]-pts[i][0],q[1]-pts[i][1])),drawn=segs.reduce((a,b)=>a+b,0);
+ const provided=v.travel!=null&&v.travel>=0?v.travel:drawn;
+ const travelReq=(TRAVEL_LIMITS[occ]||[])[spr?1:0],cl=COMMON_LIMITS[occ]||[],commonReq=spr?cl[2]:(v.people<=30?cl[0]:cl[1]);
+ const oneMax=SINGLE_EXIT_MAX[occ],maxP=Math.floor(v.door/fac+1e-9);
+ const okT=travelReq==null?null:provided<=travelReq,okC=commonReq==null?false:provided<=commonReq,okE=oneMax==null?null:v.people<=oneMax,okW=v.people<=maxP;
+ let g='';const T=(x,y,str,o={})=>`<text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-size="${(o.size||13)*1.3}" font-weight="${o.bold?'700':'400'}" fill="${o.color||INK}" text-anchor="${o.anchor||'middle'}"${o.rot?` transform="rotate(${o.rot} ${x} ${y})"`:''}${o.halo?' paint-order="stroke" stroke="#fff" stroke-width="4"':''}>${escapeHTML(str)}</text>`;
+ // title
+ g+=T(ML,44,'LIFE SAFETY DIAGRAM',{size:20,bold:true,anchor:'start'})+T(ML,74,`${v.name.toUpperCase()}  ·  OCCUPANCY ${occ}  ·  ${spr?'SPRINKLERED':'NON-SPRINKLERED'}`,{size:12,anchor:'start',color:'#444'});
+ // occupant dots
+ const n=Math.min(v.people,60);if(n){const cols=Math.ceil(Math.sqrt(n*W/D)),rows=Math.ceil(n/cols);for(let i=0;i<n;i++){const c=i%cols,r=Math.floor(i/cols);g+=`<circle cx="${X((c+.5)*W/cols)}" cy="${Y((r+.5)*D/rows)}" r="3.2" fill="#c9ced6"/>`;}}
+ // walls (poche) with door opening
+ g+=`<path d="M${X(0)-t} ${Y(0)-t}H${X(W)+t}V${Y(D)+t}H${X(0)-t}Z M${X(0)} ${Y(0)}V${Y(D)}H${X(W)}V${Y(0)}Z" fill="#3a3f46" fill-rule="evenodd"/>`;
+ const a0=horiz?X(dc[0]-dw/2):X(dc[0])-(side==='left'?t:0),b0=horiz?Y(dc[1])-(side==='top'?t:0):Y(dc[1]-dw/2);
+ g+=horiz?`<rect x="${a0}" y="${b0}" width="${dw*s}" height="${t}" fill="#fff"/>`:`<rect x="${a0}" y="${b0}" width="${t}" height="${dw*s}" fill="#fff"/>`;
+ // door leaf + swing (hinged at one jamb)
+ const sw=v.swing==='out'?-1:1,L=dw*s;
+ if(horiz){const hx=X(dc[0]-dw/2),hy=Y(dc[1])+(side==='top'?-t:0)*(sw<0?1:0)+(side==='bottom'&&sw<0?t:0),dir=(side==='bottom'?-1:1)*sw,ey=hy+dir*L;
+  g+=`<line x1="${hx}" y1="${hy}" x2="${hx}" y2="${ey}" stroke="${INK}" stroke-width="2"/><path d="M${hx} ${ey}A${L} ${L} 0 0 ${dir>0?0:1} ${hx+L} ${hy}" fill="none" stroke="${INK}" stroke-width="1" stroke-dasharray="4 3"/>`;}
+ else{const hy=Y(dc[1]-dw/2),hx=X(dc[0])+(side==='left'&&sw<0?-t:0)+(side==='right'&&sw<0?t:0),dir=(side==='right'?-1:1)*sw,ex=hx+dir*L;
+  g+=`<line x1="${hx}" y1="${hy}" x2="${ex}" y2="${hy}" stroke="${INK}" stroke-width="2"/><path d="M${ex} ${hy}A${L} ${L} 0 0 ${dir>0?1:0} ${hx} ${hy+L}" fill="none" stroke="${INK}" stroke-width="1" stroke-dasharray="4 3"/>`;}
+ // dimensions
+ const dimY=Y(0)-t-30,dimX=X(0)-t-34;
+ g+=`<g stroke="${GREY}" stroke-width="1"><line x1="${X(0)}" y1="${dimY}" x2="${X(W)}" y2="${dimY}"/><line x1="${X(0)}" y1="${dimY-6}" x2="${X(0)}" y2="${Y(0)-t-4}"/><line x1="${X(W)}" y1="${dimY-6}" x2="${X(W)}" y2="${Y(0)-t-4}"/><line x1="${X(0)-5}" y1="${dimY+5}" x2="${X(0)+5}" y2="${dimY-5}"/><line x1="${X(W)-5}" y1="${dimY+5}" x2="${X(W)+5}" y2="${dimY-5}"/>
+ <line x1="${dimX}" y1="${Y(0)}" x2="${dimX}" y2="${Y(D)}"/><line x1="${dimX-6}" y1="${Y(0)}" x2="${X(0)-t-4}" y2="${Y(0)}"/><line x1="${dimX-6}" y1="${Y(D)}" x2="${X(0)-t-4}" y2="${Y(D)}"/><line x1="${dimX-5}" y1="${Y(0)+5}" x2="${dimX+5}" y2="${Y(0)-5}"/><line x1="${dimX-5}" y1="${Y(D)+5}" x2="${dimX+5}" y2="${Y(D)-5}"/></g>`;
+ g+=T((X(0)+X(W))/2,dimY-8,ftIn(W),{size:13})+T(dimX-10,(Y(0)+Y(D))/2,ftIn(D),{size:13,rot:-90});
+ // room tag
+ g+=T(X(W/2),Y(D/2)-8,v.name.toUpperCase(),{size:15,bold:true,halo:true})+T(X(W/2),Y(D/2)+12,`${(v.area||W*D).toLocaleString()} SF  ·  ${v.people} OCC.`,{size:12,halo:true});
+ // path of travel
+ const P=pts.map(q=>[X(q[0]),Y(q[1])]);
+ g+=`<polyline points="${P.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${RED}" stroke-width="3" stroke-dasharray="12 7"/>`;
+ g+=`<circle cx="${P[0][0]}" cy="${P[0][1]}" r="8" fill="#fff" stroke="${RED}" stroke-width="3"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="2.5" fill="${RED}"/>`;
+ const e=P[P.length-1],pq=P[P.length-2],an=Math.atan2(e[1]-pq[1],e[0]-pq[0]);
+ g+=`<path d="M${e[0]-16*Math.cos(an-.45)} ${e[1]-16*Math.sin(an-.45)}L${e[0]} ${e[1]}L${e[0]-16*Math.cos(an+.45)} ${e[1]-16*Math.sin(an+.45)}" fill="none" stroke="${RED}" stroke-width="3.5"/>`;
+ segs.forEach((len,i)=>{const [x1,y1]=P[i],[x2,y2]=P[i+1],mx=(x1+x2)/2,my=(y1+y2)/2,vert=Math.abs(x2-x1)<1;
+  if(vert)g+=T(mx-14,my,'TD-1',{size:12,bold:true,rot:-90,halo:true,color:RED})+T(mx+26,my,`${f1(len)} FT`,{size:12,rot:-90,halo:true,color:RED});
+  else g+=T(mx,my-14,'TD-1',{size:12,bold:true,halo:true,color:RED})+T(mx,my+28,`${f1(len)} FT`,{size:12,halo:true,color:RED});});
+ // exit label + capacity tag with leader
+ const ex=X(dc[0])+(side==='left'?-t-8:side==='right'?t+8:0),ey=side==='top'?Y(0)-t-10:side==='bottom'?Y(D)+t+24:Y(dc[1]+dw/2)+(v.swing==='out'?dw*s/2+26:24);
+ g+=T(ex,ey,'EXIT',{size:13,bold:true,anchor:side==='left'?'end':side==='right'?'start':'middle'});
+ const bx=X(W)+t+70,by=Math.min(VH-150,Math.max(MT,Y(dc[1])-20)),bw=240,lh=29,lines=['EXIT CAPACITY',`${v.door}" CLEAR / ${fac}"`,`${maxP} PERSONS MAX`,`${v.people} PERSONS ACTUAL`];
+ g+=`<polyline points="${X(dc[0])},${Y(dc[1])} ${bx-20},${by+lh*2} ${bx},${by+lh*2}" fill="none" stroke="${INK}" stroke-width="1.2"/><circle cx="${X(dc[0])}" cy="${Y(dc[1])}" r="4" fill="${INK}"/>`;
+ g+=`<rect x="${bx}" y="${by}" width="${bw}" height="${lh*4}" fill="#fff" stroke="${INK}" stroke-width="1.5"/>`;
+ lines.forEach((l,k)=>{if(k)g+=`<line x1="${bx}" y1="${by+k*lh}" x2="${bx+bw}" y2="${by+k*lh}" stroke="${INK}" stroke-width=".8"/>`;g+=T(bx+bw/2,by+k*lh+20,l,{size:12,bold:k===0,color:k===3&&!okW?RED:INK});});
+ // legend + graphic scale
+ const ly=Y(D)+t+80;
+ g+=`<line x1="${ML}" y1="${ly}" x2="${ML+60}" y2="${ly}" stroke="${RED}" stroke-width="3" stroke-dasharray="12 7"/><circle cx="${ML}" cy="${ly}" r="6" fill="#fff" stroke="${RED}" stroke-width="2.5"/>`+T(ML+74,ly+4,'PATH OF EGRESS TRAVEL',{size:12,anchor:'start'});
+ g+=`<rect x="${ML}" y="${ly+22}" width="60" height="10" fill="#3a3f46"/>`+T(ML+74,ly+31,'WALL',{size:12,anchor:'start'});
+ g+=`<circle cx="${ML+30}" cy="${ly+58}" r="3.2" fill="#c9ced6"/>`+T(ML+74,ly+63,'OCCUPANT (ILLUSTRATIVE)',{size:12,anchor:'start'});
+ const sb=10*s,sx=ML,sy=ly+100;g+=`<rect x="${sx}" y="${sy}" width="${sb/2}" height="7" fill="${INK}"/><rect x="${sx+sb/2}" y="${sy}" width="${sb/2}" height="7" fill="#fff" stroke="${INK}"/>`+T(sx,sy+22,'0',{size:11})+T(sx+sb,sy+22,"10'",{size:11})+T(sx+sb+20,sy+7,'GRAPHIC SCALE',{size:11,anchor:'start'});
+ svg.setAttribute('viewBox',`0 0 ${VW} ${f1(VH)}`);svg.innerHTML=`<rect width="${VW}" height="${f1(VH)}" fill="#fff"/>`+g;
+ // table
+ const C=ok=>ok==null?'<span class="muted">VERIFY</span>':ok?'CONFORMING':'<strong style="color:var(--crit)">NON-CONFORMING</strong>';
+ const el=document.getElementById('lsTable');
+ if(el)el.innerHTML='<div class="table-wrap"><table><thead><tr><th>Check</th><th>Provided</th><th>Allowed / required</th><th>Basis</th><th>Comment</th></tr></thead><tbody>'+
+  `<tr><td>TD-1 exit access travel</td><td>${f1(provided)} ft${v.travel!=null?' (measured)':' (drawn)'}</td><td>${travelReq==null?'Not permitted / verify':travelReq+' ft'}</td><td>IBC 2021 Table 1017.2</td><td>${C(okT)}</td></tr>`+
+  `<tr><td>Common path of egress travel</td><td>${f1(provided)} ft</td><td>${commonReq==null?'Not permitted / verify':commonReq+' ft'}</td><td>IBC 2021 Table 1006.2.1</td><td>${C(commonReq==null?null:okC)}</td></tr>`+
+  `<tr><td>Space with one exit</td><td>${v.people} occupants</td><td>${oneMax==null?'verify':'≤ '+oneMax+' occupants'}</td><td>IBC 2021 Table 1006.2.1</td><td>${C(okE)}${okE===false?' (2 exits required)':''}</td></tr>`+
+  `<tr><td>Exit door capacity</td><td>${v.door}" ÷ ${fac}" = ${maxP} persons</td><td>${v.people} persons</td><td>IBC 2021 §1005.3.2</td><td>${C(okW)}</td></tr>`+
+  `<tr><td>Door clear width</td><td>${v.door}"</td><td>≥ 32"</td><td>IBC 2021 §1010.1.1</td><td>${C(v.door>=32)}</td></tr>`+
+  '</tbody></table></div><p class="field-help">The whole path is common path because the room has one door. Drawn length uses right-angle travel from a point 2 ft in from the farthest corner; enter a measured travel path to use your own value. R occupancy uses the R-1 single-exit limit; check R-2/R-3 and local amendments (e.g. NYC/NY State) before issuing.</p>';
+}
+function ftIn(ft){const i=Math.round(ft*12),a=Math.floor(i/12),b=i%12;return a+"'-"+b+'"';}
+function downloadLifeSafety(){
+ const svg=document.getElementById('planSvg'),vb=svg.viewBox.baseVal,img=new Image(),sc=2;
+ img.onload=()=>{const c=document.createElement('canvas');c.width=vb.width*sc;c.height=vb.height*sc;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+  c.toBlob(b=>downloadBlob(b,(lsInputs().name.replace(/[^\w-]+/g,'_')||'room')+'_life_safety.png'),'image/png');};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
 }
 
 // Refresh diagram after geometry controls change if a valid occupant calculation exists.
-['roomWidth','roomDepth','wallThickness','doorWidth','doorWall','doorPosition','doorSwing','travelDistance'].forEach(id=>{
- document.getElementById(id).addEventListener('change',()=>{
-  if(document.getElementById('roomArea').value&&document.getElementById('factor').value) calculateOccupancy();
- });
+['roomName','roomArea','factor','roomWidth','roomDepth','wallThickness','doorWidth','doorWall','doorPosition','doorSwing','travelDistance','dgOcc','dgSpr','dgFactor'].forEach(id=>{
+ const el=document.getElementById(id);el.addEventListener('input',()=>drawOccupancyPlan());el.addEventListener('change',()=>drawOccupancyPlan());
 });
+window.addEventListener('DOMContentLoaded',()=>{document.getElementById('dgOcc').innerHTML=EG_OCCS.map(o=>'<option'+(o==='B'?' selected':'')+'>'+o+'</option>').join('');drawOccupancyPlan();});
 
 
 // PRELIMINARY EGRESS CHECKS
