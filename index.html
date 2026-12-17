@@ -364,6 +364,7 @@ footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12p
   <div id="egScaleInfo" class="field-help"></div>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="egSnap" checked style="width:auto"> Straight lines (snap to horizontal / vertical)</label>
   <div class="action-row">
+   <button type="button" id="egAiBtn" onclick="aiSuggestEgress()">AI suggest paths (this sheet)</button>
    <button type="button" onclick="egressStart('travel')">Draw travel path</button>
    <button type="button" class="secondary" onclick="egressStart('exit')">Add exit capacity tag</button>
    <button type="button" class="secondary" onclick="egressStart('cal')">Calibrate scale</button>
@@ -2552,7 +2553,7 @@ function egressRender(){
  if(EGRESS.paths.length){
   h+='<h3 style="margin-top:0">Exit access travel distance</h3><div class="table-wrap"><table><thead><tr><th>Path</th><th>Sheet</th><th>Occ.</th><th>Provided (ft)</th><th>Required (ft)<br><span class="muted">IBC Table 1017.2</span></th><th>Common path (ft)<br><span class="muted">Table 1006.2.1</span></th><th>Result</th><th></th></tr></thead><tbody>';
   EGRESS.paths.forEach((p,i)=>{const r=egPathResult(p),sh=(REVIEW.pages[p.page-1]||{}).sheet||'p.'+p.page;
-   h+='<tr><td><strong>'+escapeHTML(p.id)+'</strong></td><td><a href="#" onclick="viewerGo('+p.page+',true);return false">'+escapeHTML(sh)+'</a></td><td><select onchange="egressEdit(\'paths\','+i+',\'occ\',this.value)">'+occOpts(p.occ)+'</select></td><td>'+egFt(r.L)+'</td>'+
+   h+='<tr><td><strong>'+escapeHTML(p.id)+'</strong>'+(p.ai?' <span class="muted" title="Suggested by AI: check it">AI</span>':'')+'</td><td><a href="#" onclick="viewerGo('+p.page+',true);return false">'+escapeHTML(sh)+'</a></td><td><select onchange="egressEdit(\'paths\','+i+',\'occ\',this.value)">'+occOpts(p.occ)+'</select></td><td>'+egFt(r.L)+'</td>'+
    '<td><input style="width:80px" type="number" placeholder="'+(r.req===null?'NP':r.req===undefined?'':r.req)+'" value="'+escapeHTML(p.req||'')+'" onchange="egressEdit(\'paths\','+i+',\'req\',this.value)"></td>'+
    '<td>'+(r.cp!=null?egFt(r.cp)+' / '+(r.creq===null?'NP':r.creq):'—')+'</td><td class="'+(r.ok===false?'status-warn':'')+'">'+escapeHTML(r.text)+'</td><td><button class="ghost small" onclick="egressDelete(\'paths\','+i+')">Delete</button></td></tr>';});
   h+='</tbody></table></div>';
@@ -2612,6 +2613,44 @@ function egCanvasPainter(ctx){
   text(t,x,y,o){ctx.save();ctx.translate(x,y);ctx.rotate(-(o.angle||0)*Math.PI/180);ctx.font=(o.bold?'bold ':'')+o.size+'px Helvetica,Arial,sans-serif';ctx.textAlign=o.align||'center';ctx.textBaseline='middle';
    ctx.lineWidth=o.size*0.35;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(t,0,0);ctx.fillStyle=o.color||'#111';ctx.fillText(t,0,0);ctx.restore();}
  };
+}
+// AI-suggested egress: Claude traces the critical paths and exits on the current sheet; the website measures them.
+async function aiSuggestEgress(){
+ const endpoint=$('aiEndpoint').value.trim(),st=$('egStatus'),btn=$('egAiBtn');
+ if(!phase9PdfDocument||!REVIEW.pages.length){st.textContent='Upload a PDF drawing set first.';return;}
+ if(!/^https:\/\//i.test(endpoint)){st.textContent='Set the AI backend URL under AI sheet review first.';return;}
+ const n=currentPage(),p=REVIEW.pages[n-1]||{},sc=egScaleFor(n);
+ egressStop();btn.disabled=true;st.textContent='AI is tracing egress paths on '+(p.sheet||'page '+n)+'… this can take a minute.';
+ try{
+  const img=await aiRenderPage(n);
+  const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'egress',
+   image:img.image,width:img.width,height:img.height,page:n,sheet:p.sheet||'',title:p.title||'',text:(p.text||'').slice(0,40000),
+   occupancy:$('egOcc').value,sprinklered:$('egSpr').value==='yes',scale:sc?sc.label:'',
+   project:{jurisdiction:$('jurisdiction').value,codeEdition:$('edition').value}})});
+  let data={};try{data=JSON.parse((await res.text()).trim()||'{}');}catch(e){throw new Error('The connection was cut off before the AI finished. Try again.');}
+  if(!res.ok||data.failed)throw new Error(data.message||('HTTP '+res.status));
+  if(!data.egress)throw new Error('The backend is an older version without egress suggestions. Wait for Cloudflare to finish deploying, then try again.');
+  const g=data.egress;
+  if(!g.is_floor_plan){st.textContent='The AI did not find a floor plan on this sheet. '+(g.notes||'');return;}
+  const N=q=>({x:Math.max(0,Math.min(1,q.x/img.width)),y:Math.max(0,Math.min(1,q.y/img.height))});
+  EGRESS.paths=EGRESS.paths.filter(x=>!(x.ai&&x.page===n));EGRESS.exits=EGRESS.exits.filter(x=>!(x.ai&&x.page===n));
+  let next=EGRESS.paths.length?Math.max(...EGRESS.paths.map(x=>+String(x.id).replace(/\D/g,'')||0))+1:1,np=0,ne=0;
+  (g.paths||[]).forEach(a=>{
+   const pts=(a.points||[]).map(N);if(pts.length<2)return;
+   for(let i=1;i<pts.length;i++){const l=pts[i-1],q=pts[i],dx=(q.x-l.x)*img.width,dy=(q.y-l.y)*img.height;if(Math.abs(dy)<Math.abs(dx)*0.18)q.y=l.y;else if(Math.abs(dx)<Math.abs(dy)*0.18)q.x=l.x;}
+   const di=Number.isInteger(a.decision_index)&&a.decision_index>0&&a.decision_index<pts.length?a.decision_index:null;
+   EGRESS.paths.push({id:'TD-'+(next++),page:n,pts,decision:di,occ:$('egOcc').value,req:'',ai:true,note:String(a.start_description||'')+(a.note?' — '+a.note:''),conf:a.confidence});np++;
+  });
+  (g.exits||[]).forEach(e=>{
+   let at=N(e);const t=aiSnapToText(p,e.anchor_text,{x:at.x-.01,y:at.y-.01,w:.02,h:.02});
+   if(t&&Math.hypot(t.x+t.w/2-at.x,t.y+t.h/2-at.y)>.06)at={x:t.x+t.w/2,y:t.y+t.h/2};
+   const tag={x:Math.min(.9,at.x+.03),y:Math.min(.92,at.y+.04)};
+   EGRESS.exits.push({page:n,at,tag,width:e.clear_width_in>0?String(Math.round(e.clear_width_in)):($('egExitWidth').value||'36'),factor:e.is_stair?'0.3':($('egExitFactor').value||'0.2'),actual:'',ai:true});ne++;
+  });
+  egressRender();phase9DrawOverlay(n);
+  st.textContent='AI suggested '+np+' path(s) and '+ne+' exit(s), marked "AI" in the table. Check each one against the plan: delete any that are wrong and draw them yourself. Confirm exit widths. '+(g.notes||'');
+ }catch(e){st.textContent='AI egress suggestion failed: '+e.message;}
+ finally{btn.disabled=false;}
 }
 function egressDrawOverlay(ctx,c,pageNum){if(!EGRESS.paths.length&&!EGRESS.exits.length&&!egDraft)return;egPaint(egCanvasPainter(ctx),pageNum,c.width,c.height,egDraft);}
 
