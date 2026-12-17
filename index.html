@@ -353,6 +353,35 @@ footer{text-align:center;color:var(--faint);padding:26px 20px 34px;font-size:12p
   <button class="secondary" onclick="phase9RenderPage()">Refresh page</button>
  </div>
  <div id="phase9PlacementStatus" class="result">Upload a PDF to open the drawing workspace.</div>
+<details class="panel" id="egressTools" style="margin:12px 0;padding:14px" ontoggle="egressRender()">
+  <summary style="cursor:pointer"><strong>Egress plan tools</strong> <span class="muted">· draw travel distance, common path and exit capacity on this sheet</span></summary>
+  <div class="input-grid" style="margin-top:10px">
+   <div><label for="egScale">Sheet scale</label><select id="egScale" onchange="egressSetScale(this.value)"><option value="auto">Read from the sheet</option><option value="1/16"=1'-0"">1/16&quot;=1'-0&quot;</option><option value="3/32"=1'-0"">3/32&quot;=1'-0&quot;</option><option value="1/8"=1'-0"">1/8&quot;=1'-0&quot;</option><option value="3/16"=1'-0"">3/16&quot;=1'-0&quot;</option><option value="1/4"=1'-0"">1/4&quot;=1'-0&quot;</option><option value="3/8"=1'-0"">3/8&quot;=1'-0&quot;</option><option value="1/2"=1'-0"">1/2&quot;=1'-0&quot;</option><option value="3/4"=1'-0"">3/4&quot;=1'-0&quot;</option><option value="1"=1'-0"">1&quot;=1'-0&quot;</option><option value="1 1/2"=1'-0"">1 1/2&quot;=1'-0&quot;</option><option value="3"=1'-0"">3&quot;=1'-0&quot;</option><option value="1"=10'">1&quot;=10'</option><option value="1"=20'">1&quot;=20'</option><option value="1"=30'">1&quot;=30'</option><option value="1"=40'">1&quot;=40'</option><option value="1"=50'">1&quot;=50'</option><option value="1"=100'">1&quot;=100'</option></select></div>
+   <div><label for="egOcc">Occupancy for new paths</label><select id="egOcc"><option>A</option><option selected>B</option><option>E</option><option>F-1</option><option>F-2</option><option>H-1</option><option>H-2</option><option>H-3</option><option>H-4</option><option>H-5</option><option>I-1</option><option>I-2</option><option>I-3</option><option>I-4</option><option>M</option><option>R</option><option>S-1</option><option>S-2</option><option>U</option></select></div>
+   <div><label for="egSpr">Sprinkler system (IBC 903.3.1.1)</label><select id="egSpr" onchange="egressRender();phase9DrawOverlay(currentPage())"><option value="no">Not sprinklered</option><option value="yes">Sprinklered</option></select></div>
+   <div><label for="egOL">Occupant load of the space (for common path)</label><input id="egOL" type="number" min="0" placeholder="Optional" onchange="egressRender()"></div>
+  </div>
+  <div id="egScaleInfo" class="field-help"></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="egSnap" checked style="width:auto"> Straight lines (snap to horizontal / vertical)</label>
+  <div class="action-row">
+   <button type="button" onclick="egressStart('travel')">Draw travel path</button>
+   <button type="button" class="secondary" onclick="egressStart('exit')">Add exit capacity tag</button>
+   <button type="button" class="secondary" onclick="egressStart('cal')">Calibrate scale</button>
+  </div>
+  <div class="input-grid" style="margin-top:6px">
+   <div><label for="egExitWidth">New exit: clear width (in)</label><input id="egExitWidth" type="number" value="36"></div>
+   <div><label for="egExitFactor">Factor (in/person)</label><input id="egExitFactor" type="number" step="0.05" value="0.2"></div>
+   <div><label for="egExitActual">Persons actual</label><input id="egExitActual" type="number" placeholder="Optional"></div>
+  </div>
+  <div id="egDrawBar" class="action-row" style="display:none">
+   <button type="button" class="secondary small" onclick="egressUndo()">Undo point</button>
+   <button type="button" class="secondary small" onclick="egressDecision()">Decision point here</button>
+   <button type="button" class="small" onclick="egressFinish()">Finish path</button>
+   <button type="button" class="ghost small" onclick="egressStop('Cancelled.')">Cancel</button>
+  </div>
+  <div id="egStatus" class="result">Open a sheet, check the scale, then choose a tool.</div>
+  <div id="egTable" class="result" style="margin-top:8px">No egress paths or exits drawn yet.</div>
+ </details>
  <div class="viewer-stage-wrap">
   <div id="phase9CanvasStage" style="position:relative;width:max-content;max-width:100%;margin:0 auto;display:none">
    <canvas id="phase9PdfCanvas" style="display:block;max-width:100%;height:auto"></canvas>
@@ -2044,7 +2073,7 @@ function currentPage(){return Math.max(1,Number($('phase9PageNumber').value)||1)
 function viewerGo(n,scroll){
  if(!phase9PdfDocument)return;
  $('phase9PageNumber').value=Math.max(1,Math.min(phase9PdfDocument.numPages,n));
- phase9RenderPage().then(()=>{if(scroll)$('phase9CanvasStage').scrollIntoView({behavior:'smooth',block:'center'});});
+ phase9RenderPage().then(()=>{egressRender();if(scroll)$('phase9CanvasStage').scrollIntoView({behavior:'smooth',block:'center'});});
 }
 function viewerStep(d){viewerFocus=null;viewerGo(currentPage()+d);}
 let phase9MoveIndex=null,markDrag=null;
@@ -2125,8 +2154,8 @@ async function phase9RenderPage(){
  overlay.style.width=r.width+"px";overlay.style.height=r.height+"px";overlay.style.maxWidth="none";overlay.style.left="0px";overlay.style.top="0px";
  phase9DrawOverlay(pageNum);
 
- overlay.onclick=null;
- overlay.style.pointerEvents="auto";overlay.style.touchAction=phase11RedactionMode||phase9PlacementActive?"none":"auto";
+ overlay.onclick=ev=>{if(egMode)egressClick(ev,pageNum);};
+ overlay.style.pointerEvents="auto";overlay.style.touchAction=phase11RedactionMode||phase9PlacementActive?"none":egMode?"manipulation":"auto";
  overlay.style.cursor=phase11RedactionMode||phase9PlacementActive?"crosshair":"default";
  overlay.onpointerdown=function(ev){
   if(phase9PlacementActive&&!phase11RedactionMode)return markupPointer(ev,'down',pageNum);
@@ -2184,6 +2213,7 @@ function phase9DrawOverlay(pageNum){
  });
  const R=Math.max(12,c.width/90);
  phase9Annotations.forEach((a,i)=>{if(a.page!==pageNum)return;const col=SEV_COLOR[a.severity]||'#e53935';if(a.box)drawCloud(ctx,a.box.x*c.width,a.box.y*c.height,a.box.w*c.width,a.box.h*c.height,col,Math.max(2,c.width/600));const x=a.x*c.width,y=a.y*c.height;ctx.beginPath();ctx.arc(x,y,R,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.round(R)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(i+1),x,y);ctx.textAlign="start";});
+ egressDrawOverlay(ctx,c,pageNum);
  (phase11Redactions[pageNum]||[]).forEach(r=>{ctx.fillStyle="#000";ctx.fillRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);ctx.strokeStyle="#ffcc00";ctx.lineWidth=3;ctx.strokeRect(r.x*c.width,r.y*c.height,r.w*c.width,r.h*c.height);});
 }
 function phase9RenderList(){
@@ -2199,7 +2229,7 @@ function phase9GoToMarkup(i){viewerFocus=null;viewerGo(phase9Annotations[i].page
 function phase9DeleteMarkup(i){const a=phase9Annotations[i];if(a&&a.findingId){const f=findingById(a.findingId);if(f)f.markup=false;}phase9Annotations.splice(i,1);phase9RenderList();phase9RenderPage();renderFindings();}
 async function phase9ExportAnnotatedPdf(){
  const st=$('phase9PlacementStatus');
- if(!phase9PdfBytes||!phase9Annotations.length){st.textContent="Upload a PDF and add at least one markup before exporting.";return;}
+ if(!phase9PdfBytes||!(phase9Annotations.length||EGRESS.paths.length||EGRESS.exits.length)){st.textContent="Upload a PDF and add at least one markup or egress path before exporting.";return;}
  if(!window.PDFLib){st.textContent="The PDF export library didn't load. Check your internet connection and refresh.";return;}
  try{
   st.textContent="Building the combined marked-up PDF…";
@@ -2212,11 +2242,11 @@ async function phase9ExportAnnotatedPdf(){
   //    (top-left origin, page rotation and crop box applied), then mapped to PDF coordinates, so rotated
   //    and cropped sheets get their markups in exactly the spot shown on screen.
   const {degrees}=PDFLib,geo={};
-  for(const n of [...new Set(phase9Annotations.map(a=>a.page))]){
+  for(const n of [...new Set(phase9Annotations.map(a=>a.page).concat(EGRESS.paths.map(p=>p.page),EGRESS.exits.map(e=>e.page)))]){
    if(!pages[n-1])continue;
    const vp=(await phase9PdfDocument.getPage(n)).getViewport({scale:1});
    const P=(x,y)=>vp.convertToPdfPoint(x,y),o=P(0,0),ux=P(1,0);
-   geo[n]={W:vp.width,H:vp.height,P,rot:degrees(Math.atan2(ux[1]-o[1],ux[0]-o[0])*180/Math.PI)};
+   geo[n]={W:vp.width,H:vp.height,P,rotDeg:Math.atan2(ux[1]-o[1],ux[0]-o[0])*180/Math.PI,rot:degrees(Math.atan2(ux[1]-o[1],ux[0]-o[0])*180/Math.PI)};
   }
   phase9Annotations.forEach((a,i)=>{
    const page=pages[a.page-1],g=geo[a.page];if(!page||!g)return;
@@ -2239,6 +2269,23 @@ async function phase9ExportAnnotatedPdf(){
    rect(lx-3,top,max+6,hgt,{color:rgb(1,1,1),opacity:.88,borderColor:c,borderWidth:.6});
    lines.forEach((t,k)=>text(t,lx,top+fs*.85+k*fs,{size:fs*.8,font,color:c}));
   });
+  // 1b) Egress paths and exit tags, drawn with the same painter as the screen.
+  const hex=h=>{const n=parseInt(h.slice(1),16);return rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255);};
+  Object.keys(geo).forEach(k=>{const n=+k,g=geo[n],page=pages[n-1];if(!page)return;
+   if(!EGRESS.paths.some(p=>p.page===n)&&!EGRESS.exits.some(e=>e.page===n))return;
+   const P=(x,y)=>{const q=g.P(x,y);return {x:q[0],y:q[1]};};
+   egPaint({
+    line(x1,y1,x2,y2,o){page.drawLine({start:P(x1,y1),end:P(x2,y2),thickness:o.width,color:hex(o.color),dashArray:o.dash,lineCap:1});},
+    circle(x,y,r,o){const c=P(x,y);page.drawCircle({x:c.x,y:c.y,size:r,color:o.fill?hex(o.fill):undefined,borderColor:o.stroke?hex(o.stroke):undefined,borderWidth:o.stroke?o.width:0});},
+    rect(x,y,w,h,o){const c=P(x,y+h);page.drawRectangle({x:c.x,y:c.y,width:w,height:h,rotate:g.rot,color:o.fill?hex(o.fill):undefined,borderColor:o.stroke?hex(o.stroke):undefined,borderWidth:o.stroke?o.width:0});},
+    width(t,size,b){return (b?bold:font).widthOfTextAtSize(safe(t),size);},
+    text(t,x,y,o){const f=o.bold?bold:font,str=safe(t),w=f.widthOfTextAtSize(str,o.size),A=(o.angle||0)*Math.PI/180;
+     const sx=o.align==='left'?0:-w/2,ox=x+sx*Math.cos(A)+o.size*0.35*Math.sin(A),oy=y-sx*Math.sin(A)+o.size*0.35*Math.cos(A),c=P(ox,oy);
+     const d=o.size*0.24,pd=o.size*0.15,b=P(ox+d*Math.sin(A)-pd*Math.cos(A),oy+d*Math.cos(A)+pd*Math.sin(A));
+     page.drawRectangle({x:b.x,y:b.y,width:w+2*pd,height:o.size*1.04,rotate:degrees(g.rotDeg+(o.angle||0)),color:rgb(1,1,1),opacity:0.85});
+     page.drawText(str,{x:c.x,y:c.y,size:o.size,font:f,color:hex(o.color||'#111111'),rotate:degrees(g.rotDeg+(o.angle||0))});}
+   },n,g.W,g.H,null);
+  });
   // 2) Issue log pages at the front of the same PDF.
   const LW=792,LH=612,m=36,colX=[m,m+28,m+88,m+168,m+300],noteW=LW-m-colX[4];
   const order=phase9Annotations.map((a,i)=>({a,i})).sort((p,q)=>(SEV_ORDER[p.a.severity]??9)-(SEV_ORDER[q.a.severity]??9)||p.a.page-q.a.page);
@@ -2255,7 +2302,7 @@ async function phase9ExportAnnotatedPdf(){
    ['#','Severity','Sheet / page','Category','Note'].forEach((h,k)=>pg.drawText(h,{x:colX[k],y:yy,size:8,font:bold,color:rgb(.35,.35,.35)}));
    yy-=5;pg.drawLine({start:{x:m,y:yy},end:{x:LW-m,y:yy},thickness:.6,color:rgb(.7,.7,.7)});yy-=11;
   };
-  newPage();
+  if(phase9Annotations.length)newPage();
   order.forEach(({a,i})=>{
    const note=wrap(a.note,font,8,noteW),cat=wrap(a.category,font,8,colX[4]-colX[3]-6),h=Math.max(note.length,cat.length)*10+6;
    if(yy-h<m)newPage();
@@ -2267,9 +2314,42 @@ async function phase9ExportAnnotatedPdf(){
    yy-=h;pg.drawLine({start:{x:m,y:yy+6},end:{x:LW-m,y:yy+6},thickness:.3,color:rgb(.85,.85,.85)});
   });
   logPages.forEach((p,k)=>p.drawText('Issue log page '+(k+1)+' of '+logPages.length+'  |  marked-up sheets follow  |  ARCH CODE ANALYZER',{x:m,y:18,size:7,font,color:rgb(.5,.5,.5)}));
+  // 3) Egress analysis page (legend + tables), after the issue log.
+  let egPages=0;
+  if(EGRESS.paths.length||EGRESS.exits.length){
+   let ep=pdfDoc.insertPage(insertAt++,[LW,LH]);egPages=1;let y=LH-m;const red=hex(EG_RED),blk=rgb(.1,.1,.1);
+   const head=(t)=>{ep.drawText(t,{x:m,y:y-4,size:13,font:bold,color:rgb(.1,.15,.3)});y-=24;};
+   const row=(cells,xs,b,c)=>{cells.forEach((t,k)=>ep.drawText(safe(t),{x:xs[k],y,size:8,font:b?bold:font,color:(c&&c[k])||blk}));y-=5;ep.drawLine({start:{x:m,y},end:{x:LW-m,y},thickness:b?.6:.3,color:rgb(.75,.75,.75)});y-=11;};
+   const more=()=>{if(y<m+30){ep=pdfDoc.insertPage(insertAt++,[LW,LH]);egPages++;y=LH-m;}};
+   ep.drawText('EGRESS ANALYSIS',{x:m,y:y-6,size:16,font:bold,color:rgb(.1,.15,.3)});y-=24;
+   ep.drawText(safe(($('project').value.trim()||'Project not entered')+'  |  '+$('edition').value+'  |  '+(egSpr()?'Sprinklered (IBC 903.3.1.1)':'Not sprinklered')),{x:m,y,size:9,font,color:rgb(.3,.3,.3)});y-=26;
+   // legend
+   ep.drawText('LEGEND',{x:m,y,size:10,font:bold});y-=16;
+   ep.drawCircle({x:m+5,y:y+3,size:3.5,borderColor:red,borderWidth:1.2});ep.drawLine({start:{x:m+10,y:y+3},end:{x:m+70,y:y+3},thickness:1.6,color:red,dashArray:[5,4]});
+   ep.drawLine({start:{x:m+70,y:y+3},end:{x:m+63,y:y+7},thickness:1.6,color:red});ep.drawLine({start:{x:m+70,y:y+3},end:{x:m+63,y:y-1},thickness:1.6,color:red});
+   ep.drawText('PATH OF EGRESS TRAVEL (start of travel to exit)',{x:m+84,y,size:8,font});y-=16;
+   ep.drawCircle({x:m+40,y:y+3,size:4.5,color:rgb(.61,.64,.69),borderColor:red,borderWidth:1.2});ep.drawText('DECISION POINT (end of common path of egress travel)',{x:m+84,y,size:8,font});y-=26;
+   if(EGRESS.paths.length){
+    head('EXIT ACCESS TRAVEL DISTANCE');
+    const xs=[m,m+50,m+120,m+175,m+250,m+330,m+430];
+    row(['PATH ID','SHEET','OCCUPANCY','PROVIDED (FT)','REQUIRED (FT)','COMMON PATH (FT)','COMMENTS'],xs,true);
+    ep.drawText('Required per IBC 2021 Table 1017.2; common path provided / allowed per Table 1006.2.1. Verify against the adopted code and local amendments.',{x:m,y:y+3,size:6.5,font,color:rgb(.4,.4,.4)});y-=12;
+    EGRESS.paths.forEach(p=>{more();const r=egPathResult(p),sh=(REVIEW.pages[p.page-1]||{}).sheet||'p.'+p.page;
+     row([p.id,sh,p.occ,egFt(r.L),r.req===null?'NP':r.req==null?'-':r.req+"'-0\"",r.cp!=null?egFt(r.cp)+' / '+(r.creq===null?'NP':r.creq):'-',r.ok===null?'SCALE NOT SET':r.ok?'CONFORMING':'NON-CONFORMING'],xs,false,[,,,,,,r.ok===false?red:null]);});
+    y-=14;
+   }
+   if(EGRESS.exits.length){
+    more();head('EXIT CAPACITY');
+    const xs=[m,m+50,m+120,m+220,m+320,m+420];
+    row(['EXIT','SHEET','CLEAR WIDTH (IN)','FACTOR (IN/PERSON)','PERSONS MAX','PERSONS ACTUAL'],xs,true);
+    EGRESS.exits.forEach((e,i)=>{more();const mx=egExitMax(e),sh=(REVIEW.pages[e.page-1]||{}).sheet||'p.'+e.page;
+     row(['E-'+(i+1),sh,e.width+'"',e.factor+'"',String(mx),e.actual===''?'-':String(e.actual)],xs,false,[,,,,+e.actual>mx?red:null,+e.actual>mx?red:null]);});
+    ep.drawText('Capacity = clear width / factor (IBC 2021 Sec. 1005.3).',{x:m,y,size:6.5,font,color:rgb(.4,.4,.4)});
+   }
+  }
   const bytes=await pdfDoc.save();
   downloadBlob(new Blob([bytes],{type:"application/pdf"}),(uploadedPdfName||"drawing-set.pdf").replace(/\.pdf$/i,"")+"_MARKED_UP.pdf");
-  st.textContent="Combined PDF exported: "+logPages.length+" issue-log page(s) followed by all "+pages.length+" sheets with "+phase9Annotations.length+" markup(s).";
+  st.textContent="Combined PDF exported: "+logPages.length+" issue-log page(s)"+(egPages?", "+egPages+" egress analysis page(s)":"")+", then all "+pages.length+" sheets with "+phase9Annotations.length+" markup(s)"+(EGRESS.paths.length?" and "+EGRESS.paths.length+" egress path(s)":"")+".";
  }catch(e){st.textContent="Couldn't export the marked-up PDF: "+e.message;}
 }
 
@@ -2305,7 +2385,7 @@ async function handleDrawingUpload(event){
  if(file)await loadDrawingFile(file,null);
 }
 async function loadDrawingFile(file,restore){
- sessionReady=false;clearTimeout(sessionTimer);
+ sessionReady=false;clearTimeout(sessionTimer);EGRESS=egBlank();egMode=null;egDraft=null;
  const status=$('pdfStatus'),phase11Status=$('phase11Status');
  if(!restore&&file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){status.textContent="Choose a PDF file.";return;}
  uploadedPdfName=file.name;REVIEW.pages=[];REVIEW.findings=[];REVIEW.ran=false;REVIEW.index=new Map();REVIEW.indexPages=[];viewerFocus=null;
@@ -2349,6 +2429,192 @@ async function loadDrawingFile(file,restore){
  }
 }
 
+// ───────────────────────── EGRESS PLAN (travel distance, common path, exit capacity drawn on the sheet)
+// IBC 2021 Table 1006.2.1 common path of egress travel (ft): [unsprinklered OL<=30, unsprinklered OL>30, sprinklered]; null = not permitted.
+const COMMON_LIMITS={A:[75,75,75],E:[75,75,75],M:[75,75,75],B:[100,75,100],'F-1':[100,75,100],'F-2':[100,75,100],
+ 'H-1':[null,null,25],'H-2':[null,null,25],'H-3':[null,null,25],'H-4':[null,null,75],'H-5':[null,null,75],
+ 'I-1':[null,null,75],'I-2':[null,null,75],'I-3':[null,null,100],'I-4':[75,75,75],R:[75,75,125],'S-1':[100,75,100],'S-2':[100,75,100],U:[100,75,75]};
+const EG_OCCS=['A','B','E','F-1','F-2','H-1','H-2','H-3','H-4','H-5','I-1','I-2','I-3','I-4','M','R','S-1','S-2','U'];
+const EG_SCALES=[['1/16"=1\'-0"',1/16],['3/32"=1\'-0"',3/32],['1/8"=1\'-0"',1/8],['3/16"=1\'-0"',3/16],['1/4"=1\'-0"',1/4],['3/8"=1\'-0"',3/8],['1/2"=1\'-0"',1/2],['3/4"=1\'-0"',3/4],['1"=1\'-0"',1],['1 1/2"=1\'-0"',1.5],['3"=1\'-0"',3],
+ ['1"=10\'',1/10],['1"=20\'',1/20],['1"=30\'',1/30],['1"=40\'',1/40],['1"=50\'',1/50],['1"=100\'',1/100]];
+let EGRESS={paths:[],exits:[],scale:{}},egMode=null,egDraft=null;
+const egBlank=()=>({paths:[],exits:[],scale:{}});
+function egNum(s){s=String(s).trim();const m=s.match(/^(\d+)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+m[2]/m[3];const f=s.match(/^(\d+)\/(\d+)$/);if(f)return f[1]/f[2];return parseFloat(s);}
+// Drawing scale(s) printed on a sheet, as paper inches per real foot.
+function egDetectScales(text){
+ const out=[];let m;
+ const arch=/(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*["”]\s*=\s*1\s*['’]\s*-?\s*0?\s*["”]?/g;
+ while((m=arch.exec(text)))out.push(egNum(m[1]));
+ const eng=/\b1\s*["”]\s*=\s*(\d{1,3})\s*['’](?!\s*-?\s*\d)/g;
+ while((m=eng.exec(text)))out.push(1/+m[1]);
+ return out.filter(v=>v>0&&v<=12);
+}
+function egScaleFor(page){
+ if(EGRESS.scale[page])return EGRESS.scale[page];
+ const p=REVIEW.pages[page-1];if(!p)return null;
+ const found=egDetectScales(p.text||'');if(!found.length)return null;
+ const counts=new Map();found.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+ const best=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+ const lab=(EG_SCALES.find(s=>Math.abs(s[1]-best)<1e-6)||[best+'"=1\'-0"'])[0];
+ return {inPerFt:best,label:lab,src:'sheet',multiple:counts.size>1};
+}
+function egFtPerPt(page){const s=egScaleFor(page);if(!s)return null;return s.ftPerPt||1/(72*s.inPerFt);}
+function egPageDims(page){const p=REVIEW.pages[page-1];return p?{w:p.vw||1224,h:p.vh||792}:{w:1224,h:792};}
+function egDist(page,a,b){const d=egPageDims(page),k=egFtPerPt(page);if(!k)return null;return Math.hypot((b.x-a.x)*d.w,(b.y-a.y)*d.h)*k;}
+function egSegs(path){return path.pts.slice(1).map((p,i)=>egDist(path.page,path.pts[i],p));}
+function egLen(path,upto){const s=egSegs(path);if(s.some(v=>v==null))return null;return s.slice(0,upto==null?s.length:upto).reduce((a,b)=>a+b,0);}
+function egSpr(){return $('egSpr').value==='yes';}
+function egTravelReq(occ){const t=TRAVEL_LIMITS[occ];if(!t)return undefined;return t[egSpr()?1:0];}
+function egCommonReq(occ){const t=COMMON_LIMITS[occ];if(!t)return undefined;if(egSpr())return t[2];const ol=Number($('egOL').value);if(ol>0)return ol<=30?t[0]:t[1];const v=[t[0],t[1]].filter(x=>x!=null);return v.length?Math.min(...v):null;}
+const egFt=v=>v==null?'—':Math.round(v)+'';
+function egPathResult(p){
+ const L=egLen(p),req=p.req!=null&&p.req!==''?+p.req:egTravelReq(p.occ);
+ const cp=p.decision!=null?egLen(p,p.decision):null,creq=egCommonReq(p.occ);
+ let ok=true,notes=[];
+ if(L==null)return {L,req,cp,creq,ok:null,text:'Set the sheet scale'};
+ if(req===null){ok=false;notes.push('Not permitted unsprinklered');}else if(req!==undefined&&Math.ceil(L)>req){ok=false;notes.push('Travel exceeds '+req+' ft');}
+ if(cp!=null){if(creq===null){ok=false;notes.push('Common path not permitted');}else if(creq!==undefined&&Math.ceil(cp)>creq){ok=false;notes.push('Common path exceeds '+creq+' ft');}}
+ return {L,req,cp,creq,ok,text:ok?'Conforming':'Non-conforming: '+notes.join('; ')};
+}
+function egExitMax(e){const w=+e.width,f=+e.factor||0.2;return w>0?Math.floor(w/f+1e-9):0;}
+// ---- tools
+function egressStart(mode){
+ if(!phase9PdfDocument){$('egStatus').textContent='Upload a PDF first.';return;}
+ egMode=mode;egDraft=null;phase9PlacementActive=false;
+ const o=$('phase9OverlayCanvas');o.style.cursor='crosshair';o.style.touchAction='manipulation';
+ $('egDrawBar').style.display=mode==='travel'?'flex':'none';
+ const page=currentPage(),sc=egScaleFor(page);
+ const msg={travel:'Travel path: tap the most remote point, then tap each turn along the route, ending at the exit door. Tap Finish when done.',
+  exit:'Exit: tap the exit door, then tap where its capacity tag should go.',cal:'Calibrate: tap both ends of a dimension you know (for example a dimensioned wall).'}[mode];
+ $('egStatus').textContent=msg+(mode!=='cal'&&!sc?' No scale was found on this sheet: pick one above or calibrate first.':'');
+ $('phase9OverlayCanvas').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function egressStop(msg){egMode=null;egDraft=null;const o=$('phase9OverlayCanvas');o.style.cursor='default';o.style.touchAction='auto';$('egDrawBar').style.display='none';if(msg)$('egStatus').textContent=msg;phase9DrawOverlay(currentPage());}
+function egressClick(ev,pageNum){
+ if(!egMode)return;
+ const o=$('phase9OverlayCanvas'),r=o.getBoundingClientRect();
+ let pt={x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height))};
+ if(egMode==='travel'){
+  if(!egDraft||egDraft.page!==pageNum)egDraft={page:pageNum,pts:[pt],decision:null};
+  else{
+   const last=egDraft.pts[egDraft.pts.length-1];
+   if($('egSnap').checked){const dx=(pt.x-last.x)*r.width,dy=(pt.y-last.y)*r.height;if(Math.abs(dy)<Math.abs(dx)*0.36)pt.y=last.y;else if(Math.abs(dx)<Math.abs(dy)*0.36)pt.x=last.x;}
+   egDraft.pts.push(pt);
+  }
+  const L=egDraft.pts.length>1?egLen(egDraft):0;
+  $('egStatus').textContent='Travel path: '+egDraft.pts.length+' point(s)'+(L!=null?', '+egFt(L)+' ft so far':'')+'. Keep tapping turns, or tap Finish.';
+ }else if(egMode==='exit'){
+  if(!egDraft||egDraft.page!==pageNum){egDraft={page:pageNum,at:pt};$('egStatus').textContent='Now tap where the exit capacity tag should go.';}
+  else{
+   EGRESS.exits.push({page:pageNum,at:egDraft.at,tag:pt,width:$('egExitWidth').value||'36',factor:$('egExitFactor').value||'0.2',actual:$('egExitActual').value||''});
+   egressRender();egressStop('Exit '+EGRESS.exits.length+' added. Edit its clear width or occupants in the table below.');return;
+  }
+ }else if(egMode==='cal'){
+  if(!egDraft||egDraft.page!==pageNum){egDraft={page:pageNum,a:pt};$('egStatus').textContent='Now tap the other end of the known dimension.';}
+  else{
+   const d=egPageDims(pageNum),pts=Math.hypot((pt.x-egDraft.a.x)*d.w,(pt.y-egDraft.a.y)*d.h);
+   const ans=prompt("Real length between the two points (feet, e.g. 24 or 24'-6\"):","");
+   const ft=egParseFeet(ans);
+   if(!(ft>0)||!(pts>0)){egressStop('Calibration cancelled.');return;}
+   EGRESS.scale[pageNum]={ftPerPt:ft/pts,label:'Calibrated ('+ft.toFixed(2)+' ft)',src:'cal'};
+   egressRender();egressStop('Scale calibrated for this sheet.');return;
+  }
+ }
+ phase9DrawOverlay(pageNum);
+}
+function egParseFeet(s){if(!s)return NaN;s=String(s).trim();const m=s.match(/^(\d+(?:\.\d+)?)\s*['’]\s*-?\s*(?:(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?\s*["”]?)?$/);if(m)return +m[1]+((+m[2]||0)+(m[3]?m[3]/m[4]:0))/12;return parseFloat(s);}
+function egressUndo(){if(egDraft&&egDraft.pts&&egDraft.pts.length){egDraft.pts.pop();if(egDraft.decision!=null&&egDraft.decision>=egDraft.pts.length)egDraft.decision=null;if(!egDraft.pts.length)egDraft=null;phase9DrawOverlay(currentPage());}}
+function egressDecision(){if(!egDraft||!egDraft.pts||egDraft.pts.length<2){$('egStatus').textContent='Tap at least two points first; the decision point goes on the last point you tapped.';return;}egDraft.decision=egDraft.pts.length-1;$('egStatus').textContent='Decision point set. Common path = travel up to this point.';phase9DrawOverlay(currentPage());}
+function egressFinish(){
+ if(!egDraft||!egDraft.pts||egDraft.pts.length<2){$('egStatus').textContent='Tap at least two points (start and exit) before finishing.';return;}
+ const n=EGRESS.paths.length?Math.max(...EGRESS.paths.map(p=>+String(p.id).replace(/\D/g,'')||0))+1:1;
+ EGRESS.paths.push({id:'TD-'+n,page:egDraft.page,pts:egDraft.pts,decision:egDraft.decision,occ:$('egOcc').value,req:''});
+ const p=EGRESS.paths[EGRESS.paths.length-1],r=egPathResult(p);
+ egressRender();egressStop(p.id+': '+egFt(r.L)+' ft travel'+(r.req!=null?' (limit '+r.req+' ft)':'')+'. '+r.text+'.');
+}
+function egressSetScale(v){
+ const page=currentPage();
+ if(v==='auto')delete EGRESS.scale[page];
+ else{const s=EG_SCALES.find(x=>x[0]===v);if(s)EGRESS.scale[page]={inPerFt:s[1],label:s[0],src:'manual'};}
+ egressRender();phase9DrawOverlay(page);
+}
+function egressEdit(kind,i,field,val){const o=EGRESS[kind][i];if(!o)return;o[field]=val;egressRender();phase9DrawOverlay(currentPage());}
+function egressDelete(kind,i){EGRESS[kind].splice(i,1);egressRender();phase9DrawOverlay(currentPage());}
+function egressRender(){
+ sessionSaveSoon();
+ const page=currentPage(),sc=phase9PdfDocument?egScaleFor(page):null;
+ if($('egScaleInfo'))$('egScaleInfo').innerHTML=!phase9PdfDocument?'':sc?'Scale on this sheet: <strong>'+escapeHTML(sc.label)+'</strong> ('+({sheet:'read from the sheet',manual:'chosen',cal:'calibrated'}[sc.src])+')'+(sc.multiple?' <span class="status-warn">· several scales on this sheet: check it matches the plan you measure</span>':'')+'. Measurements assume the PDF is printed at full size; calibrate if unsure.':'<span class="status-warn">No scale found on this sheet.</span> Choose one or calibrate before measuring.';
+ if($('egScale')){const cur=EGRESS.scale[page];$('egScale').value=cur&&cur.src==='manual'?cur.label:'auto';}
+ const el=$('egTable');if(!el)return;
+ if(!EGRESS.paths.length&&!EGRESS.exits.length){el.innerHTML='No egress paths or exits drawn yet.';return;}
+ const occOpts=v=>EG_OCCS.map(o=>'<option'+(o===v?' selected':'')+'>'+o+'</option>').join('');
+ let h='';
+ if(EGRESS.paths.length){
+  h+='<h3 style="margin-top:0">Exit access travel distance</h3><div class="table-wrap"><table><thead><tr><th>Path</th><th>Sheet</th><th>Occ.</th><th>Provided (ft)</th><th>Required (ft)<br><span class="muted">IBC Table 1017.2</span></th><th>Common path (ft)<br><span class="muted">Table 1006.2.1</span></th><th>Result</th><th></th></tr></thead><tbody>';
+  EGRESS.paths.forEach((p,i)=>{const r=egPathResult(p),sh=(REVIEW.pages[p.page-1]||{}).sheet||'p.'+p.page;
+   h+='<tr><td><strong>'+escapeHTML(p.id)+'</strong></td><td><a href="#" onclick="viewerGo('+p.page+',true);return false">'+escapeHTML(sh)+'</a></td><td><select onchange="egressEdit(\'paths\','+i+',\'occ\',this.value)">'+occOpts(p.occ)+'</select></td><td>'+egFt(r.L)+'</td>'+
+   '<td><input style="width:80px" type="number" placeholder="'+(r.req===null?'NP':r.req===undefined?'':r.req)+'" value="'+escapeHTML(p.req||'')+'" onchange="egressEdit(\'paths\','+i+',\'req\',this.value)"></td>'+
+   '<td>'+(r.cp!=null?egFt(r.cp)+' / '+(r.creq===null?'NP':r.creq):'—')+'</td><td class="'+(r.ok===false?'status-warn':'')+'">'+escapeHTML(r.text)+'</td><td><button class="ghost small" onclick="egressDelete(\'paths\','+i+')">Delete</button></td></tr>';});
+  h+='</tbody></table></div>';
+ }
+ if(EGRESS.exits.length){
+  h+='<h3>Exit capacity</h3><div class="table-wrap"><table><thead><tr><th>Exit</th><th>Sheet</th><th>Clear width (in)</th><th>Factor (in/person)</th><th>Persons max</th><th>Persons actual</th><th></th></tr></thead><tbody>';
+  EGRESS.exits.forEach((e,i)=>{const sh=(REVIEW.pages[e.page-1]||{}).sheet||'p.'+e.page,mx=egExitMax(e),bad=+e.actual>mx;
+   h+='<tr><td><strong>E-'+(i+1)+'</strong></td><td><a href="#" onclick="viewerGo('+e.page+',true);return false">'+escapeHTML(sh)+'</a></td><td><input style="width:70px" type="number" value="'+escapeHTML(e.width)+'" onchange="egressEdit(\'exits\','+i+',\'width\',this.value)"></td><td><input style="width:70px" type="number" step="0.05" value="'+escapeHTML(e.factor)+'" onchange="egressEdit(\'exits\','+i+',\'factor\',this.value)"></td><td class="'+(bad?'status-warn':'')+'">'+mx+'</td><td><input style="width:70px" type="number" value="'+escapeHTML(e.actual)+'" onchange="egressEdit(\'exits\','+i+',\'actual\',this.value)"></td><td><button class="ghost small" onclick="egressDelete(\'exits\','+i+')">Delete</button></td></tr>';});
+  h+='</tbody></table></div><p class="field-help">Capacity = clear width ÷ factor (IBC 2021 §1005.3: 0.2"/person for doors and level components, 0.3" for stairs; check sprinkler/alarm exceptions).</p>';
+ }
+ el.innerHTML=h;
+}
+// ---- painting (shared by the screen and the PDF export). Coordinates in "as displayed" units W x H.
+const EG_RED='#e11d2a';
+function egPaint(d,page,W,H,draft){
+ const s=W/1000,P=(p)=>[p.x*W,p.y*H];
+ const label=(x1,y1,x2,y2,lines)=>{
+  let a=Math.atan2(-(y2-y1),x2-x1);if(a>Math.PI/2+1e-6)a-=Math.PI;if(a<-Math.PI/2+1e-6)a+=Math.PI;
+  const mx=(x1+x2)/2,my=(y1+y2)/2,nx=-Math.sin(a),ny=-Math.cos(a),off=12*s;
+  lines.forEach((t,k)=>d.text(t,mx+nx*(off+(lines.length-1-k)*9*s),my+ny*(off+(lines.length-1-k)*9*s),{size:8*s,color:'#111',angle:a*180/Math.PI,bold:k===0}));
+ };
+ const drawPath=(p,isDraft)=>{
+  const pts=p.pts.map(P),segs=egSegs(p),lw=2*s;
+  for(let i=1;i<pts.length;i++){
+   d.line(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],{color:EG_RED,width:lw,dash:[7*s,5*s]});
+   if(!isDraft||segs[i-1]!=null)label(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1],[p.id||'NEW',segs[i-1]==null?'? FT':egFt(segs[i-1])+' FT']);
+  }
+  d.circle(pts[0][0],pts[0][1],5*s,{stroke:EG_RED,width:1.8*s});d.circle(pts[0][0],pts[0][1],1.8*s,{fill:EG_RED});
+  if(pts.length>1){const [x1,y1]=pts[pts.length-2],[x2,y2]=pts[pts.length-1],ang=Math.atan2(y2-y1,x2-x1),L=11*s,w=0.5;
+   d.line(x2,y2,x2-L*Math.cos(ang-w),y2-L*Math.sin(ang-w),{color:EG_RED,width:2.2*s});d.line(x2,y2,x2-L*Math.cos(ang+w),y2-L*Math.sin(ang+w),{color:EG_RED,width:2.2*s});}
+  if(p.decision!=null&&pts[p.decision]){const [x,y]=pts[p.decision];d.circle(x,y,6*s,{fill:'#9ca3af',stroke:EG_RED,width:1.6*s});
+   if(!isDraft){const cp=egLen(p,p.decision);d.text('DECISION POINT '+(cp!=null?egFt(cp)+' FT':''),x+9*s,y+12*s,{size:6.5*s,color:'#111',align:'left',bold:true});}}
+  if(isDraft)pts.forEach(([x,y])=>d.circle(x,y,2.6*s,{fill:'#2563eb'}));
+ };
+ EGRESS.paths.filter(p=>p.page===page).forEach(p=>drawPath(p,false));
+ EGRESS.exits.forEach((e,i)=>{if(e.page!==page)return;
+  const [ax,ay]=P(e.at),[tx,ty]=P(e.tag),mx=egExitMax(e);
+  const lines=['EXIT CAPACITY',e.width+'" CLEAR / '+e.factor+'"',mx+' PERSONS MAX'].concat(e.actual!==''&&e.actual!=null?[e.actual+' PERSON'+(+e.actual===1?'':'S')+' ACTUAL']:[]);
+  const fs=7*s,lh=fs*1.45,bw=Math.max(...lines.map(t=>d.width(t,fs,true)))+10*s,bh=lines.length*lh+5*s;
+  const bx=tx,by=ty-bh/2;
+  d.circle(ax,ay,3.2*s,{fill:'#111'});d.line(ax,ay,bx,ty,{color:'#111',width:0.9*s});
+  d.rect(bx,by,bw,bh,{fill:'#ffffff',stroke:'#111',width:0.9*s});
+  lines.forEach((t,k)=>{if(k)d.line(bx,by+k*lh+2.5*s,bx+bw,by+k*lh+2.5*s,{color:'#111',width:0.5*s});d.text(t,bx+bw/2,by+2.5*s+lh*(k+.5),{size:fs,color:+e.actual>mx&&k===2?EG_RED:'#111',bold:k===0});});
+ });
+ if(draft&&draft.page===page){
+  if(draft.pts)drawPath(Object.assign({id:'NEW'},draft),true);
+  if(draft.at){const [x,y]=P(draft.at);d.circle(x,y,4*s,{fill:'#2563eb'});}
+  if(draft.a){const [x,y]=P(draft.a);d.circle(x,y,4*s,{fill:'#2563eb'});}
+ }
+}
+function egCanvasPainter(ctx){
+ return {
+  line(x1,y1,x2,y2,o){ctx.save();ctx.strokeStyle=o.color;ctx.lineWidth=o.width;ctx.setLineDash(o.dash||[]);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();},
+  circle(x,y,r,o){ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(o.fill){ctx.fillStyle=o.fill;ctx.fill();}if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=o.width||1;ctx.stroke();}ctx.restore();},
+  rect(x,y,w,h,o){ctx.save();if(o.fill){ctx.fillStyle=o.fill;ctx.fillRect(x,y,w,h);}if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=o.width||1;ctx.strokeRect(x,y,w,h);}ctx.restore();},
+  width(t,size,bold){ctx.save();ctx.font=(bold?'bold ':'')+size+'px Helvetica,Arial,sans-serif';const w=ctx.measureText(t).width;ctx.restore();return w;},
+  text(t,x,y,o){ctx.save();ctx.translate(x,y);ctx.rotate(-(o.angle||0)*Math.PI/180);ctx.font=(o.bold?'bold ':'')+o.size+'px Helvetica,Arial,sans-serif';ctx.textAlign=o.align||'center';ctx.textBaseline='middle';
+   ctx.lineWidth=o.size*0.35;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(t,0,0);ctx.fillStyle=o.color||'#111';ctx.fillText(t,0,0);ctx.restore();}
+ };
+}
+function egressDrawOverlay(ctx,c,pageNum){if(!EGRESS.paths.length&&!EGRESS.exits.length&&!egDraft)return;egPaint(egCanvasPainter(ctx),pageNum,c.width,c.height,egDraft);}
+
 // ───────────────────────── SESSION (saved on this device so a reload or crash doesn't lose work)
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('arch-code-analyzer',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function idbDo(mode,fn){const db=await idbOpen();return new Promise((res,rej)=>{const t=db.transaction('s',mode),st=t.objectStore('s');let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>{db.close();res(out);};t.onerror=t.onabort=()=>{db.close();rej(t.error);};});}
@@ -2362,7 +2628,7 @@ function sessionSaveSoon(){
  if(!sessionReady||!window.indexedDB)return;
  clearTimeout(sessionTimer);
  sessionTimer=setTimeout(()=>{
-  const state={name:uploadedPdfName,savedAt:Date.now(),page:phase9PdfDocument?currentPage():1,annotations:phase9Annotations,
+  const state={egress:EGRESS,name:uploadedPdfName,savedAt:Date.now(),page:phase9PdfDocument?currentPage():1,annotations:phase9Annotations,
    ai:REVIEW.findings.filter(f=>f.source==='AI'),status:REVIEW.findings.filter(f=>f.source!=='AI'&&f.status!=='open').map(f=>[f.id,f.status])};
   idbSet('state',state).catch(e=>console.warn('Session not saved',e));
  },700);
@@ -2373,6 +2639,7 @@ function sessionApply(st){
  (st.ai||[]).forEach(f=>REVIEW.findings.push(f));
  aiNextId=Math.max(aiNextId,...(st.ai||[]).map(f=>f.id+1));
  phase9Annotations=st.annotations||[];
+ EGRESS=st.egress&&st.egress.paths?st.egress:egBlank();egressRender();
  phase9Annotations.forEach(a=>{if(a.findingId){const f=findingById(a.findingId);if(f)f.markup=true;}});
  REVIEW.findings.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]||(+a.page||0)-(+b.page||0));
  renderReview();phase9RenderList();
