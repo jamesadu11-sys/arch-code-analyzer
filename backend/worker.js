@@ -56,6 +56,68 @@ Rules:
 - When the problem is at a piece of printed text, copy that text exactly into anchor_text (e.g. "5/A-501", "DOOR 104", "KEYNOTE 7"). The website uses it to place the markup precisely. Keep it short and unique on the sheet.
 - Severity: Critical = life-safety or a likely permit rejection; Major = code or coordination error that needs a drawing change; Minor = clarity or drafting; Info = worth confirming.`;
 
+
+// ── Egress suggestions: Claude proposes travel paths and exits on a floor plan; the website measures them.
+const PT = { type: "object", additionalProperties: false, required: ["x", "y"], properties: { x: { type: "number" }, y: { type: "number" } } };
+const EGRESS_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["is_floor_plan", "paths", "exits", "notes"],
+  properties: {
+    is_floor_plan: { type: "boolean", description: "False if this sheet has no floor plan to trace egress on." },
+    paths: {
+      type: "array",
+      items: {
+        type: "object", additionalProperties: false,
+        required: ["start_description", "points", "decision_index", "exit_anchor_text", "confidence", "note"],
+        properties: {
+          start_description: { type: "string", description: "Which room / most remote point the path starts in, e.g. 'OFFICE 214, far corner'." },
+          points: { type: "array", items: PT, description: "Pixel points on the image (origin top-left): start, every turn, and the exit door. Follow corridors and door openings; never cut through walls." },
+          decision_index: { type: "integer", description: "Index in points where two separate ways out first become available (end of common path), or -1." },
+          exit_anchor_text: { type: "string", description: "Printed text at the exit (door number, 'EXIT', stair name) copied exactly from the sheet text, or empty." },
+          confidence: { type: "string", enum: ["High", "Medium", "Low"] },
+          note: { type: "string", description: "Short reason this is the critical path." }
+        }
+      }
+    },
+    exits: {
+      type: "array",
+      items: {
+        type: "object", additionalProperties: false,
+        required: ["anchor_text", "x", "y", "clear_width_in", "is_stair", "note"],
+        properties: {
+          anchor_text: { type: "string", description: "Printed text at the exit copied exactly from the sheet text, or empty." },
+          x: { type: "number" }, y: { type: "number" },
+          clear_width_in: { type: "number", description: "Clear width in inches if shown or clearly measurable, else 0." },
+          is_stair: { type: "boolean" },
+          note: { type: "string" }
+        }
+      }
+    },
+    notes: { type: "string", description: "One or two sentences of caveats for the reviewer." }
+  }
+};
+
+const EGRESS_SYSTEM = `You are a life-safety plan reviewer marking up a floor plan for exit access travel distance, the way a code consultant draws a life safety plan.
+
+From the sheet image and its text, identify the exits (exit doors to the exterior, exit stair enclosures, horizontal exits) and, for each area or major room group, the critical path of egress travel: from the most remote occupiable point, along the natural path of travel (through door openings and down corridors, around walls and furniture), to the nearest exit.
+
+Rules:
+- Give at most 6 paths: the longest/most critical ones, not every room.
+- Points are pixel coordinates on the provided image. Use orthogonal (horizontal/vertical) segments where the corridor is orthogonal; place a point at each turn and at door openings. Never cross a wall.
+- Set decision_index at the point where the occupant first has a choice of two separate exits (end of common path of egress travel), or -1 if there is only one way.
+- List every exit you can identify, with its point at the door/stair entrance.
+- Copy anchor text exactly from the provided sheet text so the website can snap to it.
+- If the sheet is not a floor plan (elevations, details, schedules, notes), return is_floor_plan false and empty lists.`;
+
+function buildEgressPrompt(b) {
+  return [
+    `Jurisdiction: ${b.project?.jurisdiction || "not given"} · Code edition: ${b.project?.codeEdition || "not given"}`,
+    `Occupancy: ${b.occupancy || "not given"} · Sprinklered: ${b.sprinklered ? "yes" : "no"} · Sheet scale: ${b.scale || "unknown"}`,
+    `This sheet: ${b.sheet || "unknown"} · Title: ${b.title || "unknown"}`,
+    `Image size: ${b.width} x ${b.height} px`,
+    "", "Extracted sheet text:", b.text || "(no searchable text; use the image)"
+  ].join("\n");
+}
+
 function json(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers: { ...headers, "Content-Type": "application/json" } });
 }
@@ -125,6 +187,7 @@ export default {
 
 // One review request. Errors come back as { failed: true, message } because the HTTP status is already sent.
 async function review(client, env, b, apiKey) {
+  const eg = b.mode === "egress";
   try {
     // Non-streaming call: one small JSON reply keeps the Worker's CPU use low (free plan limit).
     const msg = await client.beta.messages.create({
@@ -133,13 +196,13 @@ async function review(client, env, b, apiKey) {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       thinking: { type: "adaptive" },
-      output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: SCHEMA } },
-      system: SYSTEM,
+      output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: eg ? EGRESS_SCHEMA : SCHEMA } },
+      system: eg ? EGRESS_SYSTEM : SYSTEM,
       messages: [{
         role: "user",
         content: [
           { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b.image } },
-          { type: "text", text: buildPrompt(b) }
+          { type: "text", text: eg ? buildEgressPrompt(b) : buildPrompt(b) }
         ]
       }]
     });
@@ -148,6 +211,7 @@ async function review(client, env, b, apiKey) {
     const text = msg.content.filter(c => c.type === "text").map(c => c.text).join("");
     let data;
     try { data = JSON.parse(text); } catch { return { failed: true, message: "The model returned an unreadable result. Try again." }; }
+    if (eg) return { egress: data, model: msg.model, usage: msg.usage };
     return { findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage };
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return { failed: true, message: "Rate limited by the Claude API. Wait a minute and retry." };
