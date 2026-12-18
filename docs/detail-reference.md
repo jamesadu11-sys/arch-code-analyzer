@@ -54,3 +54,29 @@ Wall variants:
 - Wood cant cut from P.T. 4x4; continuous P.T. wood blocking; prefinished gravel stop to match metal panel.
 - 3-5/8" galvanized metal studs @ 16" o.c. with 4" batt; bent plate; compressible filler.
 - Continuous air barrier transition membrane up to top of wood cant.
+
+## Door and opening details in CMU (head / jamb / sill), 3" = 1'-0"
+Sheet layout: a grid of details, each column one opening condition (head over jamb over sill), titles HEAD DETAIL / JAMB DETAIL / SILL DETAIL with scale and a bubble keyed to the sheet.
+
+Hollow metal frame in CMU, interior:
+- Head: CMU lintel (see struct.) over a hollow metal frame filled with mortar; frame face 2" typical; dimension "WALL THICKNESS + 1 1/8"" across the frame.
+- Note: if nominal wall thickness exceeds 12", provide 5 3/4" frames set to butt the side of the wall.
+- Thin-coat plaster or ceramic tile where occurs (see finish schedule); 1/16" and 1/2" reveals shown at frame face.
+- Jamb: concrete fill at jambs, frame anchors, abutting wall where occurs; "SAME AS HEAD" dimension.
+- Side-lite / glass: where side-lite occurs provide 5/8" x 5/8" 16 ga. stop at secured side; glass in the frame; glass lite height dimension.
+
+Exterior door in cavity wall (CMU backup, brick veneer):
+- Head: cavity insulation, brick, fluid-applied weather barrier, thru-wall flashing, soldier course with weep holes, 1" x 1" x 1/8" drip angle the width of the opening welded to the lintel, lintel angle (see struct.), CMU lintel (see struct.), caulk and sealant, hollow metal frame with grout.
+- Jamb: fill cells at jambs with concrete, masonry anchors, Z-bar tie, caulk / sealant at frame, hollow metal frame filled with grout.
+
+Overhead coiling (roll-up) door:
+- Head: CMU lintel, roll-up door hood mounted to the wall face, roll-up door guide beyond.
+- Jamb: fill cells at jambs with concrete, roll-up door guide anchored to CMU.
+
+Floors and thresholds (full size):
+- Junction at LVT / concrete: laminated vinyl tile to concrete slab with a transition strip by the LVT manufacturer.
+- Marble threshold: tile floor one side, marble threshold set flush with the edge of the adjacent finish, bevel at 1:2 (1/2" max change in level); door as scheduled; concrete slab below.
+
+Window / counter sill in CMU:
+- Sill with 3/4" plastic laminate plywood counter on steel brackets: brackets shall be 3/4" plastic-laminated plywood all sides, equal to a manufacturer's 16-ga. black bracket, anchored to CMU wall with 1/2" dia. expansion bolts per bracket; bracket elevation shown; 1'-6" counter depth noted.
+- Sill at frame: hollow metal frame filled with mortar on CMU, thin-coat plaster or ceramic tile where occurs, glass as scheduled.
