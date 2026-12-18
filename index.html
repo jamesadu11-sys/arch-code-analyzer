@@ -726,6 +726,23 @@ provisions. This worksheet does not determine those limits.
 <section id="details" class="section">
 
 <div class="panel">
+<h2>Detail Builder</h2>
+<p class="muted">Enter the assembly and get a construction detail drawn to proportion, with keynotes, dimensions and code checks. Or describe it in words and let AI fill it in and review it.</p>
+<div class="input-grid">
+ <div><label for="dtType">Detail</label><select id="dtType"><option value="parapet">Parapet at low-slope roof edge</option></select></div>
+</div>
+<div class="input-grid" id="dtFields" style="margin-top:8px"></div>
+<div class="ls-sheet" style="margin-top:12px"><svg id="dtSvg" role="img" aria-label="Construction detail drawing"></svg></div>
+<div class="action-row" style="margin-top:10px"><button type="button" class="secondary" onclick="downloadSvgPng('dtSvg','parapet_detail.png')">Download detail (PNG)</button></div>
+<div id="dtChecks" class="result" style="margin-top:10px"></div>
+<h3>AI help</h3>
+<label for="dtDesc">Describe the detail or ask a question (optional)</label>
+<textarea id="dtDesc" rows="3" placeholder="Example: 30 inch parapet, 8 inch CMU, 5 inch polyiso, TPO, brick veneer with 2 inch mineral wool, climate zone 4A, NYC"></textarea>
+<div class="action-row" style="margin-top:8px"><button type="button" id="dtAiBtn" onclick="dtAiHelp()">AI: fill in &amp; review this detail</button></div>
+<div id="dtAiOut" class="result" style="margin-top:8px">AI suggestions and code references will appear here. One paid request per run.</div>
+</div>
+
+<div class="panel">
 <h2>Construction Detail Workspace</h2>
 <p class="muted">
 Architectural assemblies and construction systems.
@@ -2682,6 +2699,175 @@ async function aiSuggestEgress(){
  finally{btn.disabled=false;}
 }
 function egressDrawOverlay(ctx,c,pageNum){if(!EGRESS.paths.length&&!EGRESS.exits.length&&!egDraft)return;egPaint(egCanvasPainter(ctx),pageNum,c.width,c.height,egDraft);}
+
+// ───────────────────────── DETAIL BUILDER (parametric construction details drawn to scale, with code checks)
+const DT_R_PER_IN={Polyiso:5.7,XPS:5.0,EPS:4.0,'Mineral wool':4.2};
+// IECC Table C402.1.3, insulation entirely above roof deck (2018 values; verify the adopted energy code)
+const DT_ROOF_R={1:20,2:25,3:25,4:30,5:30,6:30,7:35,8:35};
+const DT_SLOPE_SEC={PVC:'IBC 2021 §1507.13.1',TPO:'IBC 2021 §1507.13.1',EPDM:'IBC 2021 §1507.12.1','Modified bitumen':'IBC 2021 §1507.11.1'};
+const DETAILS={
+ parapet:{
+  title:'PARAPET AT LOW-SLOPE ROOF EDGE',
+  fields:[
+   {id:'membrane',label:'Roof membrane',opts:['PVC','TPO','EPDM','Modified bitumen'],def:'PVC'},
+   {id:'insType',label:'Roof insulation',opts:['Polyiso','XPS','EPS','Mineral wool'],def:'Polyiso'},
+   {id:'insIn',label:'Insulation thickness (in)',num:1,def:4.5,step:0.5},
+   {id:'cover',label:'Cover board',opts:['Yes','No'],def:'Yes'},
+   {id:'slope',label:'Roof slope (in per ft)',num:1,def:0.25,step:0.125},
+   {id:'deck',label:'Roof deck',opts:['Metal deck 1-1/2"','Metal deck 3"','Concrete slab 6"'],def:'Metal deck 1-1/2"'},
+   {id:'wall',label:'Parapet wall',opts:['CMU 8"','Steel studs 6"'],def:'CMU 8"'},
+   {id:'ciIn',label:'Exterior continuous insulation (in)',num:1,def:2,step:0.5},
+   {id:'cladding',label:'Cladding',opts:['Brick veneer','Metal panel','None'],def:'Brick veneer'},
+   {id:'parapetIn',label:'Parapet height, roof surface to top of coping (in)',num:1,def:24,step:1},
+   {id:'flashIn',label:'Membrane flashing height above roof (in)',num:1,def:24,step:1},
+   {id:'copingLeg',label:'Coping face leg (in)',num:1,def:4,step:0.5},
+   {id:'cz',label:'Climate zone',opts:['1','2','3','4','5','6','7','8'],def:'4'},
+   {id:'fireParapet',label:'Parapet required by IBC 705.11?',opts:['No','Yes'],def:'No'},
+   {id:'guard',label:'Parapet serves as roof guard?',opts:['No','Yes'],def:'No'}
+  ]
+ }
+};
+let dtType='parapet';
+function dtVals(){const o={};DETAILS[dtType].fields.forEach(f=>{const el=$('dt_'+f.id);o[f.id]=el?(f.num?Number(el.value):el.value):f.def;});return o;}
+function dtBuildForm(){
+ const d=DETAILS[dtType],box=$('dtFields');if(!box)return;
+ let saved={};try{saved=JSON.parse(localStorage.getItem('archDetail_'+dtType)||'{}');}catch(e){}
+ box.innerHTML=d.fields.map(f=>{const v=saved[f.id]!=null?saved[f.id]:f.def;
+  return '<div><label for="dt_'+f.id+'">'+escapeHTML(f.label)+'</label>'+(f.num?'<input type="number" id="dt_'+f.id+'" step="'+(f.step||1)+'" min="0" value="'+escapeHTML(v)+'">':
+   '<select id="dt_'+f.id+'">'+f.opts.map(o=>'<option'+(String(o)===String(v)?' selected':'')+'>'+escapeHTML(o)+'</option>').join('')+'</select>')+'</div>';}).join('');
+ d.fields.forEach(f=>{const el=$('dt_'+f.id);el.addEventListener('input',dtDraw);el.addEventListener('change',dtDraw);});
+ dtDraw();
+}
+function dtDraw(){
+ const v=dtVals();try{localStorage.setItem('archDetail_'+dtType,JSON.stringify(v));}catch(e){}
+ const svg=$('dtSvg');if(!svg)return;
+ const r=dtParapet(v);svg.setAttribute('viewBox',r.vb);svg.innerHTML=r.svg;
+ $('dtChecks').innerHTML=dtChecksHTML(dtParapetChecks(v));
+}
+function dtParapet(v){
+ const INK='#1b1f24',RED='#c81e2b',BLUE='#1d4ed8';
+ // geometry in inches: x=0 interior face of parapet wall (roof side to the left), y=0 top of structural deck (up positive)
+ const deckD=/3"/.test(v.deck)?3:/Concrete/.test(v.deck)?6:1.5,conc=/Concrete/.test(v.deck);
+ const W=/CMU/.test(v.wall)?7.625:6.625,ins=Math.max(0,v.insIn||0),cb=v.cover==='Yes'?0.5:0;
+ const R=ins+cb+0.08,top=R+Math.max(4,v.parapetIn||0),blkTop=top-0.75,blkBot=blkTop-1.5;
+ const ci=Math.max(0,v.ciIn||0),clad=v.cladding==='Brick veneer'?3.625:v.cladding==='Metal panel'?1.25:0,gap=v.cladding==='Brick veneer'?1:v.cladding==='Metal panel'?0.75:0;
+ const E=W+ci+gap+clad,xL=-30,yB=-Math.max(14,deckD+10),slopeC=0.75;
+ const flash=Math.min(Math.max(0,v.flashIn||0),top-R),wrap=flash>=top-R-2.5;
+ const NX=560,k=Math.min((NX-120)/(E+2-xL),620/(top+4-yB));
+ const X=x=>80+(x-xL)*k,Y=y=>70+(top+4-y)*k,VH=Math.round(Y(yB)+150),f=n=>n.toFixed(1);
+ let s=`<defs>
+ <pattern id="pIns" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12L6 0L12 12" fill="none" stroke="#7a7f87" stroke-width="1"/></pattern>
+ <pattern id="pCmu" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" stroke="#6b7078" stroke-width="1"/></pattern>
+ <pattern id="pBrick" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#9a4a3a" stroke-width="1.2"/></pattern>
+ <pattern id="pConc" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1" fill="#777"/><circle cx="10" cy="9" r="1.3" fill="#777"/><path d="M6 12l2-3 2 3z" fill="none" stroke="#777"/></pattern>
+ <pattern id="pBatt" width="16" height="10" patternUnits="userSpaceOnUse"><path d="M0 5 Q4 0 8 5 T16 5" fill="none" stroke="#c0a060" stroke-width="1"/></pattern>
+ </defs><rect width="1000" height="${VH}" fill="#fff"/>`;
+ const rect=(x1,y1,x2,y2,fill,st=INK,sw=1.2)=>`<rect x="${f(X(Math.min(x1,x2)))}" y="${f(Y(Math.max(y1,y2)))}" width="${f(Math.abs(x2-x1)*k)}" height="${f(Math.abs(y2-y1)*k)}" fill="${fill}" stroke="${st}" stroke-width="${sw}"/>`;
+ const line=(pts,st=INK,sw=1.5,dash='')=>`<polyline points="${pts.map(p=>f(X(p[0]))+','+f(Y(p[1]))).join(' ')}" fill="none" stroke="${st}" stroke-width="${sw}"${dash?` stroke-dasharray="${dash}"`:''} stroke-linejoin="round"/>`;
+ const T=(x,y,t,o={})=>`<text x="${f(x)}" y="${f(y)}" font-family="Arial,Helvetica,sans-serif" font-size="${o.size||15}" font-weight="${o.bold?700:400}" fill="${o.color||INK}" text-anchor="${o.anchor||'start'}"${o.rot?` transform="rotate(${o.rot} ${f(x)} ${f(y)})"`:''}>${escapeHTML(t)}</text>`;
+ // deck
+ if(conc)s+=rect(xL,-deckD,0,0,'url(#pConc)');
+ else{const p=[];for(let x=xL;x<0;x+=6){p.push([x,0],[x+1,0],[x+2,-deckD],[x+4,-deckD],[x+5,0]);}p.push([0,0]);s+=line(p,INK,1.4);s+=line([[xL,0],[0,0]],INK,0.8);}
+ // wall below roof + parapet, blocking
+ const wallFill=/CMU/.test(v.wall)?'url(#pCmu)':'url(#pBatt)';
+ s+=rect(0,yB,W,blkBot,wallFill);if(!/CMU/.test(v.wall))s+=rect(0,yB,0.6,blkBot,'#e5e7eb')+rect(W-0.6,yB,W,blkBot,'#e5e7eb');
+ s+=rect(0,blkBot,W,blkTop,'#f3e3c3')+`<line x1="${f(X(0))}" y1="${f(Y(blkBot))}" x2="${f(X(W))}" y2="${f(Y(blkTop))}" stroke="#a0784a"/><line x1="${f(X(0))}" y1="${f(Y(blkTop))}" x2="${f(X(W))}" y2="${f(Y(blkBot))}" stroke="#a0784a"/>`;
+ // roof insulation + cover board
+ if(ins>0)s+=rect(xL,0,0,ins,'url(#pIns)');
+ if(cb)s+=rect(xL,ins,0,ins+cb,'#e8e8e8');
+ // exterior: air barrier, ci, cavity, cladding
+ s+=line([[W+0.08,yB],[W+0.08,blkBot]],BLUE,2,'6 4');
+ if(ci>0)s+=rect(W,yB,W+ci,blkBot,'url(#pIns)');
+ if(clad)s+=rect(W+ci+gap,yB,E,blkBot-0.5,v.cladding==='Brick veneer'?'url(#pBrick)':'#d6dbe1');
+ // membrane + flashing
+ const mem=[[xL,R],[-0.1,R]];
+ if(wrap)mem.push([-0.1,blkTop+0.05],[W+0.1,blkTop+0.05],[W+0.1,blkTop-2.5]);else mem.push([-0.1,R+flash]);
+ s+=line(mem,RED,3.2);
+ if(!wrap){s+=rect(-0.45,R+flash-0.6,-0.1,R+flash+0.2,INK,INK,1)+line([[0,R+flash+2.5],[-1.4,R+flash+0.8],[-1.4,R+flash-1.5]],INK,1.6);}
+ // coping: slopes toward the roof
+ const cI=-1.2,cE=E+1.0,leg=Math.max(1,v.copingLeg||0);
+ s+=line([[cI,top-slopeC-2],[cI,top-slopeC],[cE,top],[cE,top-leg],[cE-0.6,top-leg+0.6]],INK,2.4);
+ s+=line([[W+0.3,blkTop],[W+0.3,top-0.1]],INK,1);
+ // roof slope arrow
+ s+=T(X(xL+4),Y(R)-10,`SLOPE ${v.slope}" / FT`,{size:13,bold:true});
+ // dimensions (interior side)
+ const dx=X(xL)-34,dim=(y1,y2,label,xx)=>`<g stroke="#6b7280" stroke-width="1"><line x1="${f(xx)}" y1="${f(Y(y1))}" x2="${f(xx)}" y2="${f(Y(y2))}"/><line x1="${f(xx-5)}" y1="${f(Y(y1)+5)}" x2="${f(xx+5)}" y2="${f(Y(y1)-5)}"/><line x1="${f(xx-5)}" y1="${f(Y(y2)+5)}" x2="${f(xx+5)}" y2="${f(Y(y2)-5)}"/></g>`+T(xx-8,(Y(y1)+Y(y2))/2,label,{size:13,anchor:'middle',rot:-90});
+ s+=dim(R,top,ftIn((top-R)/12)+' PARAPET',dx)+(!wrap?dim(R,R+flash,flash+'" FLASHING',dx+30):'')+(ins>0?dim(0,ins,ins+'" INSUL.',dx):'');
+ // keynotes
+ const Rv=(DT_R_PER_IN[v.insType]||5)*ins;
+ const notes=[
+  [[cE-0.3,top-0.05],'PREFINISHED METAL COPING ON CONTINUOUS CLEATS, SLOPED TO ROOF, '+leg+'" FACE LEGS'],
+  [[W/2,(blkTop+blkBot)/2],'PRESSURE-TREATED WOOD BLOCKING, ANCHORED TO WALL'],
+  [[wrap?W/2:-0.1,wrap?blkTop+0.05:R+flash/2],wrap?v.membrane.toUpperCase()+' MEMBRANE FLASHING UP AND OVER PARAPET':v.membrane.toUpperCase()+' BASE FLASHING '+flash+'" HIGH, TERM. BAR + COUNTERFLASHING'],
+  [[xL+10,R],v.membrane.toUpperCase()+' ROOF MEMBRANE, FULLY ADHERED'],
+  ...(cb?[[[xL+16,ins+cb/2],'1/2" COVER BOARD']]:[]),
+  ...(ins>0?[[[xL+22,ins/2],ins+'" '+v.insType.toUpperCase()+' INSULATION (R-'+Math.round(Rv)+'), TAPERED AS REQ.']]:[]),
+  [[xL+8,-deckD/2],conc?'6" CONCRETE ROOF SLAB':v.deck.toUpperCase().replace('METAL DECK','METAL ROOF DECK')],
+  [[W/2,(yB+blkBot)/2-6],/CMU/.test(v.wall)?'8" CMU PARAPET WALL, GROUTED AND REINFORCED':'6" STEEL STUD PARAPET, BRACED, W/ SHEATHING'],
+  [[W+0.08,yB+4],'AIR / WATER-RESISTIVE BARRIER, LAPPED UNDER MEMBRANE'],
+  ...(ci>0?[[[W+ci/2,yB+9],ci+'" CONTINUOUS INSULATION (R-'+Math.round(ci*(v.insType==='Mineral wool'?4.2:5))+')']]:[]),
+  ...(clad?[[[E-clad/2,yB+14],v.cladding==='Brick veneer'?'BRICK VENEER W/ 1" AIR SPACE AND TIES':'METAL WALL PANEL ON SUBGIRTS']]:[])
+ ];
+ const nx=X(E+2)+40,ny0=Y(top+2),wrapL=t=>{const L=[];let cur='';t.split(' ').forEach(w=>{if((cur+' '+w).trim().length>30){L.push(cur.trim());cur=w;}else cur+=' '+w;});L.push(cur.trim());return L;};
+ const items=notes.sort((a,b)=>b[0][1]-a[0][1]).map(n=>({n,L:wrapL(n[1])})),need=items.reduce((a,i)=>a+i.L.length*16,0),gapN=Math.max(12,(Y(yB)-ny0-need)/Math.max(1,items.length-1));
+ let ty=ny0;items.forEach(({n,L})=>{const px=X(n[0][0]),py=Y(n[0][1]);
+  s+=`<circle cx="${f(px)}" cy="${f(py)}" r="3" fill="${INK}"/><polyline points="${f(px)},${f(py)} ${f(nx-14)},${f(ty-5)} ${f(nx-4)},${f(ty-5)}" fill="none" stroke="${INK}" stroke-width="0.9"/>`;
+  L.forEach((l,j)=>s+=T(nx,ty+j*16,l,{size:12.5}));ty+=L.length*16+gapN;});
+ // title bubble
+ const tb=VH-60;
+ s+=`<circle cx="110" cy="${tb}" r="30" fill="#fff" stroke="${INK}" stroke-width="2"/><line x1="80" y1="${tb}" x2="140" y2="${tb}" stroke="${INK}" stroke-width="1.5"/>`+T(110,tb-8,'1',{size:17,bold:true,anchor:'middle'})+T(110,tb+20,'A-501',{size:12,anchor:'middle'});
+ s+=T(155,tb-4,DETAILS.parapet.title,{size:19,bold:true})+`<line x1="155" y1="${tb+4}" x2="620" y2="${tb+4}" stroke="${INK}" stroke-width="2"/>`+T(155,tb+24,'SCALE: 1 1/2" = 1\'-0" (SCHEMATIC, DRAWN TO PROPORTION)',{size:12});
+ return {svg:s,vb:'0 0 1000 '+VH};
+}
+function dtParapetChecks(v){
+ const R=(DT_R_PER_IN[v.insType]||5)*(v.insIn||0),req=DT_ROOF_R[v.cz];
+ const rows=[
+  {c:'Membrane flashing height above roof surface',p:v.flashIn+'"',r:'≥ 8"',b:'IBC 2021 §1503.2; NRCA / manufacturer',ok:v.flashIn>=8},
+  {c:'Roof slope',p:v.slope+'" per ft',r:'≥ 1/4" per ft (2%)',b:DT_SLOPE_SEC[v.membrane]||'IBC 2021 Ch. 15',ok:v.slope>=0.25-1e-9},
+  {c:'Roof insulation above deck (climate zone '+v.cz+')',p:'R-'+Math.round(R)+' ('+v.insIn+'" '+v.insType+')',r:'R-'+req+'ci',b:'IECC Table C402.1.3 (2018 values); verify adopted energy code, e.g. NYCECC',ok:R>=req,verify:true},
+  {c:'Coping face leg',p:v.copingLeg+'"',r:'≥ 4" (typ.)',b:'ANSI/SPRI ES-1 / SMACNA; check wind design',ok:v.copingLeg>=4,verify:true},
+  {c:'Flashing does not exceed parapet',p:v.flashIn+'" / '+v.parapetIn+'"',r:'flashing ≤ parapet height',b:'Geometry',ok:v.flashIn<=v.parapetIn}
+ ];
+ if(v.fireParapet==='Yes')rows.push({c:'Fire wall / exterior wall parapet height',p:v.parapetIn+'"',r:'≥ 30" above roof',b:'IBC 2021 §705.11.1',ok:v.parapetIn>=30});
+ if(v.guard==='Yes')rows.push({c:'Parapet as guard at roof',p:v.parapetIn+'"',r:'≥ 42" above roof surface',b:'IBC 2021 §1015.3, §1015.6',ok:v.parapetIn>=42});
+ return rows;
+}
+function dtChecksHTML(rows){
+ return '<div class="table-wrap"><table><thead><tr><th>Check</th><th>Provided</th><th>Required</th><th>Basis</th><th>Result</th></tr></thead><tbody>'+
+  rows.map(r=>'<tr><td>'+escapeHTML(r.c)+'</td><td>'+escapeHTML(r.p)+'</td><td>'+escapeHTML(r.r)+'</td><td class="muted">'+escapeHTML(r.b)+'</td><td>'+(r.ok?'CONFORMING':'<strong style="color:var(--crit)">NON-CONFORMING</strong>')+(r.verify?' <span class="muted">· verify</span>':'')+'</td></tr>').join('')+
+  '</tbody></table></div><p class="field-help">A schematic detail and screening checks, not a stamped detail. Confirm against the adopted code, the roofing manufacturer\'s published details and the project specifications.</p>';
+}
+function downloadSvgPng(id,name){
+ const svg=$(id),vb=svg.viewBox.baseVal,img=new Image(),sc=2;
+ img.onload=()=>{const c=document.createElement('canvas');c.width=vb.width*sc;c.height=vb.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>downloadBlob(b,name),'image/png');};
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+}
+// AI: fill the detail from a plain-language description and review it with code references.
+async function dtAiHelp(){
+ const out=$('dtAiOut'),btn=$('dtAiBtn'),endpoint=($('aiEndpoint')&&$('aiEndpoint').value.trim())||'';
+ if(!/^https:\/\//i.test(endpoint)){out.textContent='Set the AI backend URL under Set Review → AI sheet review first.';return;}
+ const d=DETAILS[dtType];btn.disabled=true;out.textContent='Claude is reviewing the detail… this can take up to a minute.';
+ try{
+  const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'detail',detailType:d.title,
+   fields:d.fields.map(f=>({id:f.id,label:f.label,options:f.opts||null,number:!!f.num})),params:dtVals(),description:$('dtDesc').value.trim().slice(0,4000),
+   project:{jurisdiction:$('jurisdiction').value,codeEdition:$('edition').value,constructionType:$('construction').value}})});
+  let data={};try{data=JSON.parse((await res.text()).trim()||'{}');}catch(e){throw new Error('The connection was cut off before the AI finished. Try again.');}
+  if(!res.ok||data.failed)throw new Error(data.message||('HTTP '+res.status));
+  if(!data.detail)throw new Error('The backend is an older version without detail help. Wait a few minutes for Cloudflare to deploy, then try again.');
+  const g=data.detail;let changed=0;
+  (g.params||[]).forEach(p=>{const f=d.fields.find(x=>x.id===p.field),el=f&&$('dt_'+f.id);if(!el)return;
+   if(f.num){const n=parseFloat(p.value);if(Number.isFinite(n)&&n>=0&&String(n)!==el.value){el.value=n;changed++;}}
+   else{const o=f.opts.find(o=>o.toLowerCase()===String(p.value).toLowerCase());if(o&&o!==el.value){el.value=o;changed++;}}});
+  dtDraw();
+  const sev={Critical:'var(--crit)',Major:'#f59e0b'};
+  out.innerHTML='<strong>'+escapeHTML(g.summary||'AI review finished.')+'</strong>'+(changed?'<br>'+changed+' value(s) updated from your description.':'')+
+   ((g.findings||[]).length?'<h3>Issues</h3><ul>'+g.findings.map(x=>'<li><strong style="color:'+(sev[x.severity]||'inherit')+'">'+escapeHTML(x.severity)+':</strong> '+escapeHTML(x.issue)+(x.fix?' <em>Fix:</em> '+escapeHTML(x.fix):'')+(x.code_reference?' <span class="muted">('+escapeHTML(x.code_reference)+')</span>':'')+'</li>').join('')+'</ul>':'')+
+   ((g.references||[]).length?'<h3>References to check</h3><ul>'+g.references.map(x=>'<li><strong>'+escapeHTML(x.title)+'</strong>'+(x.section?' — '+escapeHTML(x.section):'')+(x.note?'<br><span class="muted">'+escapeHTML(x.note)+'</span>':'')+'</li>').join('')+'</ul>':'')+
+   '<p class="field-help">AI suggestions: confirm section numbers and requirements in the adopted code and the manufacturer\'s literature before using them.</p>';
+ }catch(e){out.textContent='AI detail help failed: '+e.message;}
+ finally{btn.disabled=false;}
+}
+window.addEventListener('DOMContentLoaded',dtBuildForm);
 
 // ───────────────────────── SESSION (saved on this device so a reload or crash doesn't lose work)
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('arch-code-analyzer',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}

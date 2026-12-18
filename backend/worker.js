@@ -118,6 +118,35 @@ function buildEgressPrompt(b) {
   ].join("\n");
 }
 
+// ── Detail help: fill a parametric detail from a description and review it with code references.
+const DETAIL_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["summary", "params", "findings", "references"],
+  properties: {
+    summary: { type: "string", description: "One sentence on the detail as given." },
+    params: { type: "array", description: "Only fields the description changes, using the field ids and exact option text provided.",
+      items: { type: "object", additionalProperties: false, required: ["field", "value"], properties: { field: { type: "string" }, value: { type: "string" } } } },
+    findings: { type: "array", items: { type: "object", additionalProperties: false, required: ["severity", "issue", "fix", "code_reference"],
+      properties: { severity: { type: "string", enum: ["Critical", "Major", "Minor", "Info"] }, issue: { type: "string" }, fix: { type: "string" }, code_reference: { type: "string", description: "Section only when confident, else empty." } } } },
+    references: { type: "array", description: "Codes, standards and industry guides a detailer should check for this assembly.",
+      items: { type: "object", additionalProperties: false, required: ["title", "section", "note"], properties: { title: { type: "string" }, section: { type: "string" }, note: { type: "string" } } } }
+  }
+};
+const DETAIL_SYSTEM = `You are a senior architect and building-envelope consultant reviewing a parametric construction detail for a construction document set.
+You get the detail type, its field definitions (ids, labels, allowed options), the current values, an optional plain-language description from the user, and the project jurisdiction and code edition.
+1. If the description gives values, return them in params using the field ids, numbers in inches as plain numbers, and option text exactly as listed. Leave out fields the description does not change.
+2. Review the detail as it will be after those changes: code requirements (building code roofing and flashing, parapets, guards, fire-resistance, energy code insulation), continuity of the air, water, thermal and vapor control layers, and constructability. Prefer fewer, well-supported findings (at most 10).
+3. List up to 8 references a detailer should check (codes, standards such as ANSI/SPRI ES-1, NRCA manual, SMACNA, manufacturer installation details), with the section when you are confident of it.
+Never invent section numbers: leave code_reference or section empty when unsure. Note local amendments (e.g. NYC) where relevant.`;
+function buildDetailPrompt(b) {
+  return [
+    `Detail: ${b.detailType || "unknown"}`,
+    `Jurisdiction: ${b.project?.jurisdiction || "not given"} · Code edition: ${b.project?.codeEdition || "not given"} · Construction type: ${b.project?.constructionType || "not given"}`,
+    "", "Fields:", ...(b.fields || []).map(f => `- ${f.id}: ${f.label}${f.options ? " (options: " + f.options.join(" | ") + ")" : f.number ? " (number, inches unless stated)" : ""}`),
+    "", "Current values:", JSON.stringify(b.params || {}),
+    "", "User description:", b.description || "(none)"
+  ].join("\n");
+}
+
 function json(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers: { ...headers, "Content-Type": "application/json" } });
 }
@@ -167,8 +196,10 @@ export default {
 
     let b;
     try { b = await request.json(); } catch { return json({ message: "Request body must be JSON." }, 400, cors); }
-    if (typeof b.image !== "string" || !b.image || b.image.length > 7_000_000) return json({ message: "Missing or oversized sheet image." }, 400, cors);
-    if (!(b.width > 0 && b.height > 0)) return json({ message: "Missing image width/height." }, 400, cors);
+    if (b.mode !== "detail") {
+      if (typeof b.image !== "string" || !b.image || b.image.length > 7_000_000) return json({ message: "Missing or oversized sheet image." }, 400, cors);
+      if (!(b.width > 0 && b.height > 0)) return json({ message: "Missing image width/height." }, 400, cors);
+    }
 
     // The review can take a minute or more. Reply at once with a streamed body and send a space every
     // few seconds so phone browsers keep the connection open, then write the JSON result at the end.
@@ -187,7 +218,7 @@ export default {
 
 // One review request. Errors come back as { failed: true, message } because the HTTP status is already sent.
 async function review(client, env, b, apiKey) {
-  const eg = b.mode === "egress";
+  const eg = b.mode === "egress", dt = b.mode === "detail";
   try {
     // Non-streaming call: one small JSON reply keeps the Worker's CPU use low (free plan limit).
     const msg = await client.beta.messages.create({
@@ -196,11 +227,11 @@ async function review(client, env, b, apiKey) {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       thinking: { type: "adaptive" },
-      output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: eg ? EGRESS_SCHEMA : SCHEMA } },
-      system: eg ? EGRESS_SYSTEM : SYSTEM,
+      output_config: { effort: env.EFFORT || "high", format: { type: "json_schema", schema: dt ? DETAIL_SCHEMA : eg ? EGRESS_SCHEMA : SCHEMA } },
+      system: dt ? DETAIL_SYSTEM : eg ? EGRESS_SYSTEM : SYSTEM,
       messages: [{
         role: "user",
-        content: [
+        content: dt ? [{ type: "text", text: buildDetailPrompt(b) }] : [
           { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b.image } },
           { type: "text", text: eg ? buildEgressPrompt(b) : buildPrompt(b) }
         ]
@@ -211,6 +242,7 @@ async function review(client, env, b, apiKey) {
     const text = msg.content.filter(c => c.type === "text").map(c => c.text).join("");
     let data;
     try { data = JSON.parse(text); } catch { return { failed: true, message: "The model returned an unreadable result. Try again." }; }
+    if (dt) return { detail: data, model: msg.model, usage: msg.usage };
     if (eg) return { egress: data, model: msg.model, usage: msg.usage };
     return { findings: Array.isArray(data.findings) ? data.findings : [], model: msg.model, usage: msg.usage };
   } catch (e) {
