@@ -80,3 +80,33 @@ Floors and thresholds (full size):
 Window / counter sill in CMU:
 - Sill with 3/4" plastic laminate plywood counter on steel brackets: brackets shall be 3/4" plastic-laminated plywood all sides, equal to a manufacturer's 16-ga. black bracket, anchored to CMU wall with 1/2" dia. expansion bolts per bracket; bracket elevation shown; 1'-6" counter depth noted.
 - Sill at frame: hollow metal frame filled with mortar on CMU, thin-coat plaster or ceramic tile where occurs, glass as scheduled.
+
+## Windows in cavity walls, sub sill flashing, thresholds (3" = 1'-0" / full size)
+Window head (stone or brick veneer on CMU):
+- Cavity insulation, stone/brick veneer, fluid-applied weather barrier, thru-wall flashing with weep holes.
+- 1" x 1" x 1/8" drip angle the width of the opening welded to the lintel angle (see struct.); CMU lintel (see struct.).
+- Sealant with backer rod at veneer-to-frame joint; caulk at interior; window as scheduled.
+
+Window jamb:
+- Fill cells at jambs with concrete; Z-bar tie across the cavity; sealant with backer rod outside, caulk inside.
+
+Window sill:
+- Cast stone sill set in a sub sill, with a drip; sealant with backer rod with intermittent weeps at window-to-sill joint.
+- Cast stone sill dimension about 1'-4" deep, 3" high (verify).
+
+Sub sill flashing (typical):
+- Sub sill of 16 ga. stainless steel, minimum, shop fabricated with joints welded; 1 1/2" minimum upturn; welded corner watertight end dams.
+- Sub sill end dam; sub sill vertical return at interior.
+- Fluid-applied membrane / air barrier flashing system returns full depth into the opening, installed in shingle fashion; ice and water shield 6" min. up the jambs.
+
+Metal wall panel at door head / jamb:
+- Cavity insulation (rigid), metal wall panels on hat channels, fluid-applied vapor barrier.
+- J-trim and drip sill, 1/8" weep holes in J-trim; sealant with backer rod; hollow metal frame filled with grout.
+- Jamb: fill cells at jambs with concrete, masonry anchor, caulk.
+
+Exterior door sill on slab:
+- Hollow metal door frame; threshold set in sealant bed; expansion joint at slab; concrete slab sloped away; foundation wall (see struct.).
+
+Thresholds and floor transitions (full size):
+- Bar type threshold: 5/8" x 6" aluminum bar threshold notched at door frame, bedded and sealed to form a barrier against rodents (see specifications); door as scheduled; finished floor as scheduled.
+- Junction at VCT / carpet: resilient flooring to carpet with a reducer strip on concrete slab.
