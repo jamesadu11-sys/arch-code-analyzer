@@ -733,7 +733,7 @@ provisions. This worksheet does not determine those limits.
 </div>
 <div class="input-grid" id="dtFields" style="margin-top:8px"></div>
 <div class="ls-sheet" style="margin-top:12px"><svg id="dtSvg" role="img" aria-label="Construction detail drawing"></svg></div>
-<div class="action-row" style="margin-top:10px"><button type="button" class="secondary" onclick="downloadSvgPng('dtSvg','parapet_detail.png')">Download detail (PNG)</button></div>
+<div class="action-row" style="margin-top:10px"><button type="button" class="secondary" onclick="downloadSvgPng('dtSvg','parapet_detail_'+(($('dt_detailId')||{}).value||'1')+'.png')">Download detail (PNG)</button></div>
 <div id="dtChecks" class="result" style="margin-top:10px"></div>
 <h3>AI help</h3>
 <label for="dtDesc">Describe the detail or ask a question (optional)</label>
@@ -2704,23 +2704,26 @@ function egressDrawOverlay(ctx,c,pageNum){if(!EGRESS.paths.length&&!EGRESS.exits
 const DT_R_PER_IN={Polyiso:5.7,XPS:5.0,EPS:4.0,'Mineral wool':4.2};
 // IECC Table C402.1.3, insulation entirely above roof deck (2018 values; verify the adopted energy code)
 const DT_ROOF_R={1:20,2:25,3:25,4:30,5:30,6:30,7:35,8:35};
-const DT_SLOPE_SEC={PVC:'IBC 2021 §1507.13.1',TPO:'IBC 2021 §1507.13.1',EPDM:'IBC 2021 §1507.12.1','Modified bitumen':'IBC 2021 §1507.11.1'};
+const DT_SLOPE_SEC={'Built-up (BUR)':'IBC 2021 §1507.10.1',PVC:'IBC 2021 §1507.13.1',TPO:'IBC 2021 §1507.13.1',EPDM:'IBC 2021 §1507.12.1','Modified bitumen':'IBC 2021 §1507.11.1'};
 const DETAILS={
  parapet:{
-  title:'PARAPET AT LOW-SLOPE ROOF EDGE',
+  title:'PARAPET DETAIL',
   fields:[
-   {id:'membrane',label:'Roof membrane',opts:['PVC','TPO','EPDM','Modified bitumen'],def:'PVC'},
+   {id:'detailId',label:'Detail ID',text:1,def:'J10'},
+   {id:'membrane',label:'Roof system',opts:['Built-up (BUR)','Modified bitumen','PVC','TPO','EPDM'],def:'Built-up (BUR)'},
+   {id:'cant',label:'Cant at wall/curb',opts:['Yes','No'],def:'Yes'},
    {id:'insType',label:'Roof insulation',opts:['Polyiso','XPS','EPS','Mineral wool'],def:'Polyiso'},
-   {id:'insIn',label:'Insulation thickness (in)',num:1,def:4.5,step:0.5},
-   {id:'cover',label:'Cover board',opts:['Yes','No'],def:'Yes'},
+   {id:'insIn',label:'Roof insulation thickness (in)',num:1,def:5,step:0.5},
+   {id:'cover',label:'Protection / cover board',opts:['Yes','No'],def:'Yes'},
    {id:'slope',label:'Roof slope (in per ft)',num:1,def:0.25,step:0.125},
    {id:'deck',label:'Roof deck',opts:['Metal deck 1-1/2"','Metal deck 3"','Concrete slab 6"'],def:'Metal deck 1-1/2"'},
-   {id:'wall',label:'Parapet wall',opts:['CMU 8"','Steel studs 6"'],def:'CMU 8"'},
-   {id:'ciIn',label:'Exterior continuous insulation (in)',num:1,def:2,step:0.5},
-   {id:'cladding',label:'Cladding',opts:['Brick veneer','Metal panel','None'],def:'Brick veneer'},
-   {id:'parapetIn',label:'Parapet height, roof surface to top of coping (in)',num:1,def:24,step:1},
-   {id:'flashIn',label:'Membrane flashing height above roof (in)',num:1,def:24,step:1},
-   {id:'copingLeg',label:'Coping face leg (in)',num:1,def:4,step:0.5},
+   {id:'ej',label:'Roof-to-wall expansion joint',opts:['No','Yes'],def:'No'},
+   {id:'wall',label:'Parapet wall',opts:['CMU backup w/ brick','Stud backup w/ metal panel','CMU backup w/ metal panel'],def:'CMU backup w/ brick'},
+   {id:'ciIn',label:'Wall continuous insulation (in)',num:1,def:2,step:0.5},
+   {id:'parapetIn',label:'Parapet height, roof to top of coping (in)',num:1,def:30,step:1},
+   {id:'flashIn',label:'Base flashing height above roof (in)',num:1,def:8,step:1},
+   {id:'lapIn',label:'Sheet flashing lap down wall (in)',num:1,def:8,step:1},
+   {id:'copingLeg',label:'Coping exterior face leg (in)',num:1,def:8,step:0.5},
    {id:'cz',label:'Climate zone',opts:['1','2','3','4','5','6','7','8'],def:'4'},
    {id:'fireParapet',label:'Parapet required by IBC 705.11?',opts:['No','Yes'],def:'No'},
    {id:'guard',label:'Parapet serves as roof guard?',opts:['No','Yes'],def:'No'}
@@ -2731,102 +2734,140 @@ let dtType='parapet';
 function dtVals(){const o={};DETAILS[dtType].fields.forEach(f=>{const el=$('dt_'+f.id);o[f.id]=el?(f.num?Number(el.value):el.value):f.def;});return o;}
 function dtBuildForm(){
  const d=DETAILS[dtType],box=$('dtFields');if(!box)return;
- let saved={};try{saved=JSON.parse(localStorage.getItem('archDetail_'+dtType)||'{}');}catch(e){}
+ let saved={};try{saved=JSON.parse(localStorage.getItem('archDetail2_'+dtType)||'{}');}catch(e){}
  box.innerHTML=d.fields.map(f=>{const v=saved[f.id]!=null?saved[f.id]:f.def;
-  return '<div><label for="dt_'+f.id+'">'+escapeHTML(f.label)+'</label>'+(f.num?'<input type="number" id="dt_'+f.id+'" step="'+(f.step||1)+'" min="0" value="'+escapeHTML(v)+'">':
+  return '<div><label for="dt_'+f.id+'">'+escapeHTML(f.label)+'</label>'+(f.text?'<input type="text" id="dt_'+f.id+'" maxlength="5" value="'+escapeHTML(v)+'">':f.num?'<input type="number" id="dt_'+f.id+'" step="'+(f.step||1)+'" min="0" value="'+escapeHTML(v)+'">':
    '<select id="dt_'+f.id+'">'+f.opts.map(o=>'<option'+(String(o)===String(v)?' selected':'')+'>'+escapeHTML(o)+'</option>').join('')+'</select>')+'</div>';}).join('');
  d.fields.forEach(f=>{const el=$('dt_'+f.id);el.addEventListener('input',dtDraw);el.addEventListener('change',dtDraw);});
  dtDraw();
 }
 function dtDraw(){
- const v=dtVals();try{localStorage.setItem('archDetail_'+dtType,JSON.stringify(v));}catch(e){}
+ const v=dtVals();try{localStorage.setItem('archDetail2_'+dtType,JSON.stringify(v));}catch(e){}
  const svg=$('dtSvg');if(!svg)return;
  const r=dtParapet(v);svg.setAttribute('viewBox',r.vb);svg.innerHTML=r.svg;
  $('dtChecks').innerHTML=dtChecksHTML(dtParapetChecks(v));
 }
 function dtParapet(v){
- const INK='#1b1f24',RED='#c81e2b',BLUE='#1d4ed8';
- // geometry in inches: x=0 interior face of parapet wall (roof side to the left), y=0 top of structural deck (up positive)
- const deckD=/3"/.test(v.deck)?3:/Concrete/.test(v.deck)?6:1.5,conc=/Concrete/.test(v.deck);
- const W=/CMU/.test(v.wall)?7.625:6.625,ins=Math.max(0,v.insIn||0),cb=v.cover==='Yes'?0.5:0;
- const R=ins+cb+0.08,top=R+Math.max(4,v.parapetIn||0),blkTop=top-0.75,blkBot=blkTop-1.5;
- const ci=Math.max(0,v.ciIn||0),clad=v.cladding==='Brick veneer'?3.625:v.cladding==='Metal panel'?1.25:0,gap=v.cladding==='Brick veneer'?1:v.cladding==='Metal panel'?0.75:0;
- const E=W+ci+gap+clad,xL=-30,yB=-Math.max(14,deckD+10),slopeC=0.75;
- const flash=Math.min(Math.max(0,v.flashIn||0),top-R),wrap=flash>=top-R-2.5;
- const NX=560,k=Math.min((NX-120)/(E+2-xL),620/(top+4-yB));
- const X=x=>80+(x-xL)*k,Y=y=>70+(top+4-y)*k,VH=Math.round(Y(yB)+150),f=n=>n.toFixed(1);
+ const INK='#111',MID='#555',LT='#8a8a8a';
+ // inches; x=0 interior face of the backup wall (roof to the left), y=0 top of structural deck
+ const conc=/Concrete/.test(v.deck),deckD=conc?6:/3"/.test(v.deck)?3:1.5;
+ const cmu=/CMU/.test(v.wall),brick=/brick/.test(v.wall),Wb=cmu?7.625:6;
+ const ci=Math.max(0,v.ciIn||0),sh=cmu?0:0.75,gap=brick?1:1,clad=brick?3.625:0.75;
+ const xs=Wb+sh,xi=xs+ci,xc=xi+gap,E=xc+clad;
+ const ins=Math.max(0,v.insIn||0),cb=v.cover==='Yes'?0.5:0,R=ins+cb+0.15;
+ const top=R+Math.max(10,v.parapetIn||0),blkTop=top-0.6,blkBot=blkTop-2.25,blkE=cmu?xi:xs;
+ const ej=v.ej==='Yes',fx=ej?-6.25:0,flash=Math.max(0,v.flashIn||0),curbTop=R+Math.max(6,flash);
+ const lap=Math.max(0,v.lapIn||0),leg=Math.max(1,v.copingLeg||0),cant=v.cant==='Yes';
+ const yB=-deckD-13,xL=ej?-34:-28;
+ const VW=1150,DX0=330,DXW=470,k=Math.min(DXW/(E+2.5-xL),700/(top+3-yB));
+ const X=x=>DX0+(x-xL)*k,Y=y=>40+(top+3-y)*k,VH=Math.round(Y(yB)+150),f=n=>(+n).toFixed(1);
+ const P=pts=>pts.map(p=>f(X(p[0]))+','+f(Y(p[1]))).join(' ');
+ const pl=(pts,o={})=>`<polyline points="${P(pts)}" fill="${o.fill||'none'}" stroke="${o.st||INK}" stroke-width="${o.w||1.3}"${o.dash?` stroke-dasharray="${o.dash}"`:''} stroke-linejoin="round" stroke-linecap="round"/>`;
+ const pg=(pts,fill,o={})=>`<polygon points="${P(pts)}" fill="${fill}" stroke="${o.st||INK}" stroke-width="${o.w||1.1}"/>`;
+ const rc=(x1,y1,x2,y2,fill,o={})=>pg([[x1,y1],[x2,y1],[x2,y2],[x1,y2]],fill,o);
+ const T=(x,y,t,o={})=>`<text x="${f(x)}" y="${f(y)}" font-family="'Arial Narrow',Arial,Helvetica,sans-serif" font-stretch="condensed" font-size="${o.size||13}" font-weight="${o.bold?700:400}" fill="${INK}" text-anchor="${o.anchor||'start'}"${o.rot?` transform="rotate(${o.rot} ${f(x)} ${f(y)})"`:''}>${escapeHTML(t)}</text>`;
+ const bw=Math.max(8,Wb*k);
  let s=`<defs>
- <pattern id="pIns" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12L6 0L12 12" fill="none" stroke="#7a7f87" stroke-width="1"/></pattern>
- <pattern id="pCmu" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" stroke="#6b7078" stroke-width="1"/></pattern>
- <pattern id="pBrick" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#9a4a3a" stroke-width="1.2"/></pattern>
- <pattern id="pConc" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1" fill="#777"/><circle cx="10" cy="9" r="1.3" fill="#777"/><path d="M6 12l2-3 2 3z" fill="none" stroke="#777"/></pattern>
- <pattern id="pBatt" width="16" height="10" patternUnits="userSpaceOnUse"><path d="M0 5 Q4 0 8 5 T16 5" fill="none" stroke="#c0a060" stroke-width="1"/></pattern>
- </defs><rect width="1000" height="${VH}" fill="#fff"/>`;
- const rect=(x1,y1,x2,y2,fill,st=INK,sw=1.2)=>`<rect x="${f(X(Math.min(x1,x2)))}" y="${f(Y(Math.max(y1,y2)))}" width="${f(Math.abs(x2-x1)*k)}" height="${f(Math.abs(y2-y1)*k)}" fill="${fill}" stroke="${st}" stroke-width="${sw}"/>`;
- const line=(pts,st=INK,sw=1.5,dash='')=>`<polyline points="${pts.map(p=>f(X(p[0]))+','+f(Y(p[1]))).join(' ')}" fill="none" stroke="${st}" stroke-width="${sw}"${dash?` stroke-dasharray="${dash}"`:''} stroke-linejoin="round"/>`;
- const T=(x,y,t,o={})=>`<text x="${f(x)}" y="${f(y)}" font-family="Arial,Helvetica,sans-serif" font-size="${o.size||15}" font-weight="${o.bold?700:400}" fill="${o.color||INK}" text-anchor="${o.anchor||'start'}"${o.rot?` transform="rotate(${o.rot} ${f(x)} ${f(y)})"`:''}>${escapeHTML(t)}</text>`;
- // deck
- if(conc)s+=rect(xL,-deckD,0,0,'url(#pConc)');
- else{const p=[];for(let x=xL;x<0;x+=6){p.push([x,0],[x+1,0],[x+2,-deckD],[x+4,-deckD],[x+5,0]);}p.push([0,0]);s+=line(p,INK,1.4);s+=line([[xL,0],[0,0]],INK,0.8);}
- // wall below roof + parapet, blocking
- const wallFill=/CMU/.test(v.wall)?'url(#pCmu)':'url(#pBatt)';
- s+=rect(0,yB,W,blkBot,wallFill);if(!/CMU/.test(v.wall))s+=rect(0,yB,0.6,blkBot,'#e5e7eb')+rect(W-0.6,yB,W,blkBot,'#e5e7eb');
- s+=rect(0,blkBot,W,blkTop,'#f3e3c3')+`<line x1="${f(X(0))}" y1="${f(Y(blkBot))}" x2="${f(X(W))}" y2="${f(Y(blkTop))}" stroke="#a0784a"/><line x1="${f(X(0))}" y1="${f(Y(blkTop))}" x2="${f(X(W))}" y2="${f(Y(blkBot))}" stroke="#a0784a"/>`;
+ <pattern id="dGrid" width="${f(1.5*k)}" height="${f(1.5*k)}" patternUnits="userSpaceOnUse"><path d="M0 0H${f(1.5*k)}M0 0V${f(1.5*k)}" stroke="${MID}" stroke-width=".8" fill="none"/></pattern>
+ <pattern id="dCi" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="${LT}" stroke-width=".6"/></pattern>
+ <pattern id="dCmu" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M0 0L11 11M11 0L0 11" stroke="${MID}" stroke-width=".7"/></pattern>
+ <pattern id="dGrout" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="${MID}"/><circle cx="6.5" cy="5" r=".6" fill="${MID}"/><path d="M4 8l1.3-1.8 1.3 1.8z" fill="none" stroke="${MID}" stroke-width=".5"/></pattern>
+ <pattern id="dBrick" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="${MID}" stroke-width=".8"/></pattern>
+ <pattern id="dConc" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1" fill="${MID}"/><circle cx="10" cy="9" r="1.2" fill="${MID}"/><path d="M6 12l2-3 2 3z" fill="none" stroke="${MID}" stroke-width=".7"/></pattern>
+ <pattern id="dFiber" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="${MID}" stroke-width=".6"/></pattern>
+ <pattern id="dBatt" width="${f(bw)}" height="${f(bw*0.62)}" patternUnits="userSpaceOnUse"><path d="M${f(bw*.5)} 0C${f(bw*1.05)} ${f(bw*.05)} ${f(bw*1.05)} ${f(bw*.57)} ${f(bw*.5)} ${f(bw*.62)}C${f(-bw*.05)} ${f(bw*.57)} ${f(-bw*.05)} ${f(bw*.05)} ${f(bw*.5)} 0" fill="none" stroke="${MID}" stroke-width=".9"/></pattern>
+ <pattern id="dLoop" width="${f(3*k)}" height="${f(1.8*k)}" patternUnits="userSpaceOnUse"><ellipse cx="${f(1.5*k)}" cy="${f(.9*k)}" rx="${f(1.4*k)}" ry="${f(.85*k)}" fill="none" stroke="${MID}" stroke-width=".7"/></pattern>
+ </defs><rect width="${VW}" height="${VH}" fill="#fff"/>`;
+ // structure: deck, bridge plate, beam
+ if(conc)s+=rc(xL,-deckD,-0.3,0,'url(#dConc)');
+ else{const p=[];for(let x=xL;x<-0.8;x+=6){p.push([x,0],[x+1,0],[x+2,-deckD],[x+4,-deckD],[x+5,0]);}p.push([-0.3,0]);s+=pl([[xL,0],[-0.3,0]],{w:1})+pl(p,{w:1.2})+pl([[-10,-deckD-0.2],[-0.3,-deckD-0.2]],{w:2.6});}
+ const bx=xL+8,bt=-deckD-0.3,bd=10;
+ s+=pg([[bx-2.5,bt],[bx+2.5,bt],[bx+2.5,bt-0.45],[bx+0.15,bt-0.45],[bx+0.15,bt-bd+0.45],[bx+2.5,bt-bd+0.45],[bx+2.5,bt-bd],[bx-2.5,bt-bd],[bx-2.5,bt-bd+0.45],[bx-0.15,bt-bd+0.45],[bx-0.15,bt-0.45],[bx-2.5,bt-0.45]],'#fff',{w:1.2});
  // roof insulation + cover board
- if(ins>0)s+=rect(xL,0,0,ins,'url(#pIns)');
- if(cb)s+=rect(xL,ins,0,ins+cb,'#e8e8e8');
- // exterior: air barrier, ci, cavity, cladding
- s+=line([[W+0.08,yB],[W+0.08,blkBot]],BLUE,2,'6 4');
- if(ci>0)s+=rect(W,yB,W+ci,blkBot,'url(#pIns)');
- if(clad)s+=rect(W+ci+gap,yB,E,blkBot-0.5,v.cladding==='Brick veneer'?'url(#pBrick)':'#d6dbe1');
- // membrane + flashing
- const mem=[[xL,R],[-0.1,R]];
- if(wrap)mem.push([-0.1,blkTop+0.05],[W+0.1,blkTop+0.05],[W+0.1,blkTop-2.5]);else mem.push([-0.1,R+flash]);
- s+=line(mem,RED,3.2);
- if(!wrap){s+=rect(-0.45,R+flash-0.6,-0.1,R+flash+0.2,INK,INK,1)+line([[0,R+flash+2.5],[-1.4,R+flash+0.8],[-1.4,R+flash-1.5]],INK,1.6);}
- // coping: slopes toward the roof
- const cI=-1.2,cE=E+1.0,leg=Math.max(1,v.copingLeg||0);
- s+=line([[cI,top-slopeC-2],[cI,top-slopeC],[cE,top],[cE,top-leg],[cE-0.6,top-leg+0.6]],INK,2.4);
- s+=line([[W+0.3,blkTop],[W+0.3,top-0.1]],INK,1);
- // roof slope arrow
- s+=T(X(xL+4),Y(R)-10,`SLOPE ${v.slope}" / FT`,{size:13,bold:true});
- // dimensions (interior side)
- const dx=X(xL)-34,dim=(y1,y2,label,xx)=>`<g stroke="#6b7280" stroke-width="1"><line x1="${f(xx)}" y1="${f(Y(y1))}" x2="${f(xx)}" y2="${f(Y(y2))}"/><line x1="${f(xx-5)}" y1="${f(Y(y1)+5)}" x2="${f(xx+5)}" y2="${f(Y(y1)-5)}"/><line x1="${f(xx-5)}" y1="${f(Y(y2)+5)}" x2="${f(xx+5)}" y2="${f(Y(y2)-5)}"/></g>`+T(xx-8,(Y(y1)+Y(y2))/2,label,{size:13,anchor:'middle',rot:-90});
- s+=dim(R,top,ftIn((top-R)/12)+' PARAPET',dx)+(!wrap?dim(R,R+flash,flash+'" FLASHING',dx+30):'')+(ins>0?dim(0,ins,ins+'" INSUL.',dx):'');
- // keynotes
- const Rv=(DT_R_PER_IN[v.insType]||5)*ins;
- const notes=[
-  [[cE-0.3,top-0.05],'PREFINISHED METAL COPING ON CONTINUOUS CLEATS, SLOPED TO ROOF, '+leg+'" FACE LEGS'],
-  [[W/2,(blkTop+blkBot)/2],'PRESSURE-TREATED WOOD BLOCKING, ANCHORED TO WALL'],
-  [[wrap?W/2:-0.1,wrap?blkTop+0.05:R+flash/2],wrap?v.membrane.toUpperCase()+' MEMBRANE FLASHING UP AND OVER PARAPET':v.membrane.toUpperCase()+' BASE FLASHING '+flash+'" HIGH, TERM. BAR + COUNTERFLASHING'],
-  [[xL+10,R],v.membrane.toUpperCase()+' ROOF MEMBRANE, FULLY ADHERED'],
-  ...(cb?[[[xL+16,ins+cb/2],'1/2" COVER BOARD']]:[]),
-  ...(ins>0?[[[xL+22,ins/2],ins+'" '+v.insType.toUpperCase()+' INSULATION (R-'+Math.round(Rv)+'), TAPERED AS REQ.']]:[]),
-  [[xL+8,-deckD/2],conc?'6" CONCRETE ROOF SLAB':v.deck.toUpperCase().replace('METAL DECK','METAL ROOF DECK')],
-  [[W/2,(yB+blkBot)/2-6],/CMU/.test(v.wall)?'8" CMU PARAPET WALL, GROUTED AND REINFORCED':'6" STEEL STUD PARAPET, BRACED, W/ SHEATHING'],
-  [[W+0.08,yB+4],'AIR / WATER-RESISTIVE BARRIER, LAPPED UNDER MEMBRANE'],
-  ...(ci>0?[[[W+ci/2,yB+9],ci+'" CONTINUOUS INSULATION (R-'+Math.round(ci*(v.insType==='Mineral wool'?4.2:5))+')']]:[]),
-  ...(clad?[[[E-clad/2,yB+14],v.cladding==='Brick veneer'?'BRICK VENEER W/ 1" AIR SPACE AND TIES':'METAL WALL PANEL ON SUBGIRTS']]:[])
- ];
- const nx=X(E+2)+40,ny0=Y(top+2),wrapL=t=>{const L=[];let cur='';t.split(' ').forEach(w=>{if((cur+' '+w).trim().length>30){L.push(cur.trim());cur=w;}else cur+=' '+w;});L.push(cur.trim());return L;};
- const items=notes.sort((a,b)=>b[0][1]-a[0][1]).map(n=>({n,L:wrapL(n[1])})),need=items.reduce((a,i)=>a+i.L.length*16,0),gapN=Math.max(12,(Y(yB)-ny0-need)/Math.max(1,items.length-1));
- let ty=ny0;items.forEach(({n,L})=>{const px=X(n[0][0]),py=Y(n[0][1]);
-  s+=`<circle cx="${f(px)}" cy="${f(py)}" r="3" fill="${INK}"/><polyline points="${f(px)},${f(py)} ${f(nx-14)},${f(ty-5)} ${f(nx-4)},${f(ty-5)}" fill="none" stroke="${INK}" stroke-width="0.9"/>`;
-  L.forEach((l,j)=>s+=T(nx,ty+j*16,l,{size:12.5}));ty+=L.length*16+gapN;});
- // title bubble
- const tb=VH-60;
- s+=`<circle cx="110" cy="${tb}" r="30" fill="#fff" stroke="${INK}" stroke-width="2"/><line x1="80" y1="${tb}" x2="140" y2="${tb}" stroke="${INK}" stroke-width="1.5"/>`+T(110,tb-8,'1',{size:17,bold:true,anchor:'middle'})+T(110,tb+20,'A-501',{size:12,anchor:'middle'});
- s+=T(155,tb-4,DETAILS.parapet.title,{size:19,bold:true})+`<line x1="155" y1="${tb+4}" x2="620" y2="${tb+4}" stroke="${INK}" stroke-width="2"/>`+T(155,tb+24,'SCALE: 1 1/2" = 1\'-0" (SCHEMATIC, DRAWN TO PROPORTION)',{size:12});
- return {svg:s,vb:'0 0 1000 '+VH};
+ const rx2=ej?fx:0;
+ if(ins>0)s+=rc(xL,0,rx2,ins,'url(#dGrid)');
+ if(cb)s+=rc(xL,ins,rx2,ins+cb,'#f2f2f2');
+ // backup wall
+ if(cmu){s+=rc(0,yB,Wb,blkBot,'url(#dCmu)');s+=rc(0,R,Wb,blkBot,'url(#dGrout)',{w:0});for(let y=yB+8-((yB%8)+8)%8;y<blkBot;y+=8)s+=pl([[0,y],[Wb,y]],{w:.8});}
+ else{s+=rc(0,yB,Wb,blkBot,'url(#dBatt)');s+=rc(0,yB,0.15,blkBot,'#fff')+rc(Wb-0.15,yB,Wb,blkBot,'#fff');s+=rc(Wb,yB,xs,blkBot,'url(#dFiber)');}
+ // air barrier, continuous insulation, cavity, cladding
+ s+=pl([[xs+0.06,yB],[xs+0.06,blkBot]],{w:1.6,dash:'5 3'});
+ if(ci>0)s+=rc(xs,yB,xi,cmu?blkBot:blkBot,'url(#dCi)');
+ const cTop=blkBot-(brick?0.4:0.8);
+ if(brick){s+=rc(xc,yB,E,cTop,'url(#dBrick)');for(let y=yB+2.667;y<cTop;y+=2.667)s+=pl([[xc,y],[E,y]],{w:.6,st:MID});s+=rc(xc,cTop-2.6,E,cTop,'#fff')+pl([[xc,cTop-2.6],[E,cTop-2.6]],{w:.8});}
+ else{s+=rc(xc,yB,E,cTop,'#e9e9e9');for(let y=yB+6;y<cTop-2;y+=12)s+=rc(xi,y,xc,y+1,'#999',{w:.6});s+=pl([[E+0.1,cTop-1.5],[E+0.1,cTop],[xc-0.2,cTop]],{w:1.4});}
+ // FRT plywood blocking (3 layers) + anchor bolts
+ for(let i=0;i<3;i++)s+=rc(-0.05,blkBot+i*0.75,blkE,blkBot+(i+1)*0.75,'#fff')+pl([[0.3,blkBot+i*0.75+0.38],[blkE-0.3,blkBot+i*0.75+0.38]],{w:.6,st:LT,dash:'6 3'});
+ [0.3,0.72].forEach(r=>{const bxx=r*Wb;s+=pl(cmu?[[bxx,blkTop-0.05],[bxx,blkTop-12],[bxx+1,blkTop-12.8],[bxx+2,blkTop-12]]:[[bxx,blkTop-0.05],[bxx,blkTop-3]],{w:1.4})+rc(bxx-0.5,blkTop-0.3,bxx+0.5,blkTop,'#fff',{w:.9});});
+ // sheet flashing over blocking, lapping down both faces
+ s+=pl([[-0.3,Math.max(R+0.5,blkBot-lap)],[-0.3,blkTop+0.12],[blkE+0.3,blkTop+0.12],[blkE+0.3,blkBot-Math.min(4,lap)]],{w:1.4,dash:'4 2'});
+ // roofing, cant, base flashing (or expansion joint curb)
+ let memb=[[xL,R]];
+ if(ej){
+  s+=rc(fx,0,fx+0.75,curbTop,'#fff')+rc(fx+0.75,0,-3,curbTop,'url(#dFiber)')+rc(-3,0,-0.05,curbTop+2,'url(#dLoop)');
+  if(cant){s+=pg([[fx-4,R],[fx,R],[fx,R+4]],'url(#dFiber)');memb.push([fx-4,R],[fx-0.1,R+4]);}else memb.push([fx-0.1,R]);
+  memb.push([fx-0.1,curbTop+0.1],[-3,curbTop+0.1]);
+  s+=pl([[fx-1,curbTop-1.5],[fx-1,curbTop+0.6],[-3,curbTop+1.6],[-0.2,curbTop+3]],{w:2.2})+pl([[-0.4,curbTop+8],[-0.4,curbTop+3.6],[-2.2,curbTop+2.6]],{w:1.6});
+ }else{
+  if(cant){s+=pg([[-4,R],[0,R],[0,R+4]],'url(#dFiber)');memb.push([-4,R],[-0.1,R+4]);}else memb.push([-0.1,R]);
+  memb.push([-0.1,R+flash]);
+  if(R+flash<blkBot-lap-0.5)s+=pl([[-0.25,R+flash+3],[-1.4,R+flash+1.4],[-1.4,R+flash-1.2]],{w:1.6})+rc(-0.4,R+flash-0.5,-0.1,R+flash+0.3,INK);
+ }
+ s+=pl(memb,{w:3.2});
+ if(cb)s+=pl([[xL,R-0.1],[ej?fx:0,R-0.1]],{w:.8});
+ // coping: sloped to roof, hemmed drips both faces
+ const cI=-1.1,cE=E+0.9,ti=top-0.7;
+ s+=pl([[cI+0.35,ti-3.2],[cI,ti-3.6],[cI,ti],[cE,top],[cE,top-leg],[cE-0.4,top-leg+0.5]],{w:2.4});
+ s+=pl([[E+0.15,top-leg+0.2],[E+0.15,top-leg+2]],{w:1.2});
+ // break line + SEE WALL TYPE
+ const zy=Y(yB);s+=`<polyline points="${f(X(-1))},${f(zy)} ${f(X(Wb*0.45))},${f(zy)} ${f(X(Wb*0.5))},${f(zy-8)} ${f(X(Wb*0.55))},${f(zy+8)} ${f(X(Wb*0.6))},${f(zy)} ${f(X(E+1))},${f(zy)}" fill="none" stroke="${INK}" stroke-width="1"/>`;
+ const dy=zy+34;s+=`<line x1="${f(X(0))}" y1="${f(dy)}" x2="${f(X(E))}" y2="${f(dy)}" stroke="${INK}"/><line x1="${f(X(0))}" y1="${f(zy+10)}" x2="${f(X(0))}" y2="${f(dy+8)}" stroke="${INK}"/><line x1="${f(X(E))}" y1="${f(zy+10)}" x2="${f(X(E))}" y2="${f(dy+8)}" stroke="${INK}"/><circle cx="${f(X(0))}" cy="${f(dy)}" r="2.5"/><circle cx="${f(X(E))}" cy="${f(dy)}" r="2.5"/>`+T((X(0)+X(E))/2,dy+20,'SEE WALL TYPE',{anchor:'middle'});
+ // dimensions on the roof side
+ const dim=(xx,y1,y2,lab)=>`<g stroke="${INK}" stroke-width=".9"><line x1="${f(xx)}" y1="${f(Y(y1))}" x2="${f(xx)}" y2="${f(Y(y2))}"/><line x1="${f(xx-4)}" y1="${f(Y(y1)+4)}" x2="${f(xx+4)}" y2="${f(Y(y1)-4)}"/><line x1="${f(xx-4)}" y1="${f(Y(y2)+4)}" x2="${f(xx+4)}" y2="${f(Y(y2)-4)}"/><line x1="${f(xx-6)}" y1="${f(Y(y2))}" x2="${f(X(cI)-3)}" y2="${f(Y(y2))}" stroke-dasharray="2 2"/></g>`+T(xx-6,(Y(y1)+Y(y2))/2,lab,{anchor:'middle',rot:-90,size:12});
+ s+=dim(X(xL+3),R,top,ftIn((top-R)/12))+dim(X(xL+7),R,ej?curbTop:R+flash,Math.round(ej?curbTop-R:flash)+'"');
+ // keynotes, left and right
+ const Rv=Math.round((DT_R_PER_IN[v.insType]||5)*ins),mem=v.membrane.replace(' (BUR)','').toUpperCase();
+ const L=[],Rn=[];
+ L.push([[-0.3,blkTop-1],'RUBBERIZED ASPHALT SHEET FLASHING OVER PLYWOOD, OVERLAP '+(cmu?'CMU':'WALL')+' '+lap+'" MIN.']);
+ if(ej){L.push([[-1.6,curbTop+1.2],'CONT. SEALANT']);L.push([[-1.5,curbTop+1.9],'.063" PRE-FIN. ALUM. MANUFACTURED EXPANSION JOINT COVER W/ CONDENSATE SEAL AND INSULATION']);
+  L.push([[fx+1.5,curbTop*0.55],'EXPANSION JOINT CURB: 3/4" EXT. F.R.T. PLYWOOD ON 2-1/2" 18 GA. METAL STUDS @ 24" O.C. W/ 2-1/2" 3 PCF FIBERGLASS BOARD INSUL.']);}
+ L.push([[ej?fx-0.1:-0.1,R+(ej?curbTop-R:flash)*0.7],'BASE FLASHING'+(ej?'':', '+flash+'" MIN. ABOVE ROOF')]);
+ if(cant)L.push([[(ej?fx:0)-1.5,R+1.2],'FIBER CANT']);
+ L.push([[xL+5,R],(mem==='BUILT-UP'?'BUILT-UP ROOF SYSTEM':mem+' ROOF MEMBRANE')+(cb?' ON PROTECTION BOARD':'')+' AND '+ins+'" '+v.insType.toUpperCase()+' ROOF INSULATION (R-'+Rv+')']);
+ if(!conc)L.push([[-5,-deckD-0.2],'CONT. 10" 16 GA. BRIDGE PLATE WHEN DECK FLUTES ARE PARALLEL TO WALL']);
+ L.push([[bx-1,bt-bd*0.5],(conc?'CONCRETE ROOF SLAB':'METAL DECK')+' AND STRUCTURE, SEE STRUCT.']);
+ Rn.push([[cE-1.2,top-0.05],'.063" PRE-FIN. ALUM. COPING, SLOPED TO ROOF, '+leg+'" FACE LEG W/ CONT. CLEAT']);
+ Rn.push([[blkE*0.55,blkTop-1.1],'3 LAYERS 3/4" EXTERIOR F.R.T. PLYWOOD BLOCKING, SCREWED & GLUED W/ STAGGERED JOINTS']);
+ Rn.push([[Wb*0.3,blkTop-(cmu?6:2)],cmu?'1/2" DIA. X 12" ANCHOR BOLTS @ 16" O.C. STAGGERED, COUNTERSINK INTO BLOCKING':'(2) 1/2" X 2-1/2" BOLTS @ 2\'-8" O.C.']);
+ if(ej)Rn.push([[-0.4,curbTop+6],'.040" PRE-FIN. ALUM. FLASHING']);
+ Rn.push([[xs+0.06,blkBot-10],'AIR BARRIER, LAPPED UNDER SHEET FLASHING']);
+ if(ci>0)Rn.push([[(xs+xi)/2,blkBot-16],ci+'" CONTINUOUS INSULATION']);
+ if(brick){Rn.push([[(xc+E)/2,cTop-1.3],'BRICK VENEER W/ CAVITY VENTS @ 32" O.C. AT TOP']);}
+ else Rn.push([[E,cTop-1],'METAL PANEL CLOSURE; METAL PANEL, SEE EXTERIOR WALL TYPE']);
+ Rn.push([[Wb*0.5,(yB+R)/2],cmu?'8" CMU, GROUT SOLID AT PARAPET, SEE WALL TYPE':'6" METAL STUDS W/ BATT INSUL.; DEFLECTION CLIP @ 48" O.C. MAX., 1" MIN. DEFLECTION']);
+ if(!cmu)Rn.push([[xs-0.3,(yB+R)/2+8],'3/4" EXTERIOR F.R.T. PLYWOOD SHEATHING']);
+ const wrap=t=>{const out=[];let c='';t.split(' ').forEach(w=>{if((c+' '+w).trim().length>34){out.push(c.trim());c=w;}else c+=' '+w;});out.push(c.trim());return out;};
+ const col=(arr,side)=>{const it=arr.sort((a,b)=>b[0][1]-a[0][1]).map(n=>({n,ls:wrap(n[1])})),y0=Y(top+1),y1=Y(yB)-10,need=it.reduce((a,i)=>a+i.ls.length*15,0),g=Math.max(10,(y1-y0-need)/Math.max(1,it.length-1));
+  let ty=y0;it.forEach(({n,ls})=>{const px=X(n[0][0]),py=Y(n[0][1]),tx=side<0?DX0-24:X(E+2.5)+48,ax=side<0?tx+8:tx-8;
+   s+=`<polyline points="${f(ax+(side<0?10:-10))},${f(ty-4)} ${f(ax)},${f(ty-4)} ${f(px)},${f(py)}" fill="none" stroke="${INK}" stroke-width=".8"/>`;
+   const an=Math.atan2(py-(ty-4),px-ax);s+=`<path d="M${f(px)} ${f(py)}l${f(-8*Math.cos(an-.3))} ${f(-8*Math.sin(an-.3))}M${f(px)} ${f(py)}l${f(-8*Math.cos(an+.3))} ${f(-8*Math.sin(an+.3))}" stroke="${INK}" stroke-width="1"/>`;
+   ls.forEach((l,j)=>s+=T(tx,ty+j*15,l,{anchor:side<0?'end':'start',size:12.5}));ty+=ls.length*15+g;});};
+ col(L,-1);col(Rn,1);
+ // title
+ const tb=VH-48,wl=v.wall.toUpperCase();
+ s+=`<circle cx="70" cy="${tb}" r="27" fill="#fff" stroke="${INK}" stroke-width="1.6"/>`+T(70,tb+8,String(v.detailId||'1').slice(0,5),{size:22,anchor:'middle'});
+ s+=T(108,tb-4,'PARAPET DETAIL - '+wl,{size:26})+`<line x1="104" y1="${tb+4}" x2="${VW-40}" y2="${tb+4}" stroke="${INK}" stroke-width="1.6"/>`+T(108,tb+22,'1 1/2" = 1\'-0"',{size:13});
+ return {svg:s,vb:`0 0 ${VW} ${VH}`};
 }
 function dtParapetChecks(v){
- const R=(DT_R_PER_IN[v.insType]||5)*(v.insIn||0),req=DT_ROOF_R[v.cz];
+ const R=(DT_R_PER_IN[v.insType]||5)*(v.insIn||0),req=DT_ROOF_R[v.cz],fl=v.flashIn;
  const rows=[
-  {c:'Membrane flashing height above roof surface',p:v.flashIn+'"',r:'≥ 8"',b:'IBC 2021 §1503.2; NRCA / manufacturer',ok:v.flashIn>=8},
+  {c:'Base flashing height above roof surface',p:fl+'"',r:'≥ 8"',b:'IBC 2021 §1503.2; NRCA / manufacturer',ok:fl>=8},
   {c:'Roof slope',p:v.slope+'" per ft',r:'≥ 1/4" per ft (2%)',b:DT_SLOPE_SEC[v.membrane]||'IBC 2021 Ch. 15',ok:v.slope>=0.25-1e-9},
   {c:'Roof insulation above deck (climate zone '+v.cz+')',p:'R-'+Math.round(R)+' ('+v.insIn+'" '+v.insType+')',r:'R-'+req+'ci',b:'IECC Table C402.1.3 (2018 values); verify adopted energy code, e.g. NYCECC',ok:R>=req,verify:true},
-  {c:'Coping face leg',p:v.copingLeg+'"',r:'≥ 4" (typ.)',b:'ANSI/SPRI ES-1 / SMACNA; check wind design',ok:v.copingLeg>=4,verify:true},
-  {c:'Flashing does not exceed parapet',p:v.flashIn+'" / '+v.parapetIn+'"',r:'flashing ≤ parapet height',b:'Geometry',ok:v.flashIn<=v.parapetIn}
+  {c:'Sheet flashing lap down wall',p:v.lapIn+'"',r:'≥ 8" (typ. office standard)',b:'Reference details; manufacturer',ok:v.lapIn>=8,verify:true},
+  {c:'Coping exterior face leg',p:v.copingLeg+'"',r:'≥ 4" (typ.)',b:'ANSI/SPRI ES-1 / SMACNA; check wind design',ok:v.copingLeg>=4,verify:true},
+  {c:'Base flashing below top of parapet',p:fl+'" / '+v.parapetIn+'"',r:'flashing < parapet height',b:'Geometry',ok:fl<v.parapetIn}
  ];
  if(v.fireParapet==='Yes')rows.push({c:'Fire wall / exterior wall parapet height',p:v.parapetIn+'"',r:'≥ 30" above roof',b:'IBC 2021 §705.11.1',ok:v.parapetIn>=30});
  if(v.guard==='Yes')rows.push({c:'Parapet as guard at roof',p:v.parapetIn+'"',r:'≥ 42" above roof surface',b:'IBC 2021 §1015.3, §1015.6',ok:v.parapetIn>=42});
