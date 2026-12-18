@@ -110,3 +110,28 @@ Exterior door sill on slab:
 Thresholds and floor transitions (full size):
 - Bar type threshold: 5/8" x 6" aluminum bar threshold notched at door frame, bedded and sealed to form a barrier against rodents (see specifications); door as scheduled; finished floor as scheduled.
 - Junction at VCT / carpet: resilient flooring to carpet with a reducer strip on concrete slab.
+
+## More door, sidelite and sill details
+Typical sidelite sill (3" = 1'-0"):
+- Glass in hollow metal frame; 5/8" x 5/8" x 16 ga. stop at secured side.
+- Hollow metal frame attached to receiver channel with #8-32 machine screws @ 12" o.c.
+- 12 ga. continuous receiver channel anchored to floor with 3/8" expansion bolts @ 12" o.c., staggered.
+
+Exterior sill with step / exterior sill detail:
+- Threshold (cast or aluminum) set in sealant bed; hollow metal door frame; jamb beyond.
+- 1/2" step down to exterior concrete pavement (on grade) with preformed expansion joint filler (PEJ) at the building; concrete slab sloped away.
+- Foundation wall (see struct.) below.
+
+Door heads in CMU, interior:
+- CMU lintel (see struct.); thin-coat plaster or ceramic tile where occurs; 1/16" and 1/2" reveals; 4 1/2" frame head depth shown.
+- Hollow metal frame and mortar fill; wall thickness + 1 1/8"; frames 5 3/4" set to butt side where nominal wall exceeds 12".
+- Where side lite occurs provide 5/8" x 5/8" 16 ga. stop at secured side.
+
+Door jambs in plan (1 1/2" = 1'-0"):
+- Hollow metal frame and mortar fill at cased openings and butt jambs; frame anchors.
+- Solid steel beveled-edge plate welded to door to bring door to proper plane; door holder; hollow metal door in open position.
+- 6'-0" door size example with 5'-7 1/4" and 5'-2" nominal dimensions; 4 5/8" returns; "hollow metal frames and door shall align in this plane".
+
+Metal siding flashing sequence (not to scale): step 1 sill flashing with folded-up ends; step 2 trim; step 3 head flashing (cut trim at 45°, fold down beyond jamb, sealant); step 4 metal panel (flat or ribbed) with cut slot for fitting over J trim; step 5 closure trim, pop-riveted, with opening for drainage.
+
+Window sill in brick: brick rowlock sill with sub sill set to slope for positive drainage; sealant with backer rod and intermittent weeps; caulk inside.
